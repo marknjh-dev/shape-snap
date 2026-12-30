@@ -1,0 +1,4168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Shape Snap — A joyful, toddler-friendly shape, truck, animal, ABC, and 0-10 matching game built for iPad and modern browsers." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Shape Snap" />
+  <meta name="theme-color" content="#FFFDF7" />
+  <title>Shape Snap</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%239B5DE5'/%3E%3Cpolygon points='32,9 39,25 56,26 43,37 47,54 32,44 17,54 21,37 8,26 25,25' fill='%23FFD23F' stroke='%23FFFFFF' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
+  <style>
+    :root {
+      /* Toddler-Friendly Color Palette (session-log.md Section 6 & 8) */
+      --bg-base: #FFFDF7;
+      --bg-warm: #FFF7EB;
+      --surface: #FFFFFF;
+      --surface-soft: #FDF8EE;
+      --border-soft: #EAE1D3;
+
+      --ink: #2F2A3B;
+      --ink-soft: #5A516B;
+      --ink-muted: #847B94;
+
+      --c-yellow: #FFD23F;
+      --c-pink: #FF6B8B;
+      --c-blue: #4EA8DE;
+      --c-green: #52B788;
+      --c-orange: #FF8A5B;
+      --c-purple: #9B5DE5;
+
+      /* Deep shade lips for tactile buttons */
+      --c-green-dark: #3B976C;
+      --c-purple-dark: #7B3EC9;
+      --c-pink-dark: #E24B6D;
+      --c-blue-dark: #3389BE;
+      --c-orange-dark: #E06B3E;
+      --c-yellow-dark: #DEB01D;
+
+      --radius-sm: 14px;
+      --radius-md: 20px;
+      --radius-lg: 28px;
+      --radius-pill: 999px;
+
+      --shadow-card: 0 6px 18px rgba(47, 42, 59, 0.08);
+      --shadow-float: 0 12px 28px rgba(47, 42, 59, 0.13);
+      --shadow-target: 0 14px 32px rgba(155, 93, 229, 0.28);
+
+      --font-round: 'SF Pro Rounded', ui-rounded, 'Nunito', 'Quicksand', 'Hiragino Maru Gothic ProN', 'Varela Round', system-ui, -apple-system, sans-serif;
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      font-family: var(--font-round);
+      color: var(--ink);
+      background: radial-gradient(circle at 50% 42%, var(--bg-base) 0%, var(--bg-warm) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      border: none;
+      background: none;
+      cursor: pointer;
+      padding: 0;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--c-purple);
+      outline-offset: 3px;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Subtle warm ambient dots in background corners */
+    .bg-decor {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .bg-blob {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0.16;
+      filter: blur(2px);
+    }
+    .bg-blob.b1 { width: 260px; height: 260px; background: var(--c-yellow); top: -90px; left: -80px; }
+    .bg-blob.b2 { width: 240px; height: 240px; background: var(--c-blue); bottom: -90px; right: -70px; }
+    .bg-blob.b3 { width: 180px; height: 180px; background: var(--c-pink); bottom: -70px; left: 10%; opacity: 0.11; }
+
+    /* Screen layering */
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      opacity: 1;
+      transition: opacity 0.24s ease;
+    }
+
+    .screen.hidden {
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ================= START SCREEN ================= */
+    #start-screen {
+      padding: calc(16px + var(--safe-top)) calc(20px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(20px + var(--safe-left));
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .start-shell {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin: auto;
+    }
+
+    .start-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      background: var(--c-purple);
+      box-shadow: 0 5px 0 var(--c-purple-dark), var(--shadow-card);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 3.4vw, 2.3rem);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .brand-text p {
+      margin: 3px 0 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .start-actions-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-pill-btn {
+      height: 46px;
+      min-width: 46px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 2px solid var(--border-soft);
+      box-shadow: 0 4px 0 #DDD3C3;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .icon-pill-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #DDD3C3;
+    }
+
+    .icon-pill-btn.is-muted {
+      background: #F4EFE6;
+      color: var(--ink-muted);
+    }
+
+    .catalogue-btn {
+      background: var(--c-yellow);
+      border-color: var(--c-yellow-dark);
+      box-shadow: 0 4px 0 var(--c-yellow-dark);
+      color: var(--ink);
+      padding: 0 18px;
+    }
+
+    .catalogue-btn:active {
+      box-shadow: 0 1px 0 var(--c-yellow-dark);
+    }
+
+    .section-card {
+      background: rgba(255, 255, 255, 0.88);
+      border: 2px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-label {
+      margin: 0 0 12px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    /* 5 Theme Pack Grid */
+    .pack-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--pack-cols, 5), minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .pack-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 8px 10px;
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      border: 2.5px solid var(--border-soft);
+      box-shadow: 0 4px 0 #E0D6C6;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .pack-card:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #E0D6C6;
+    }
+
+    .pack-card.selected {
+      background: #F6EEFF;
+      border-color: var(--c-purple);
+      box-shadow: 0 4px 0 var(--c-purple-dark);
+    }
+
+    .pack-card.selected::after {
+      content: '✓';
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--c-purple);
+      color: #FFFFFF;
+      font-size: 0.78rem;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+    }
+
+    .pack-icon {
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+    }
+
+    .pack-name {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    .pack-count {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    /* Difficulty Selector */
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .diff-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 10px;
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      border: 2.5px solid var(--border-soft);
+      box-shadow: 0 4px 0 #E0D6C6;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .diff-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #E0D6C6;
+    }
+
+    .diff-btn[data-diff="easy"].selected {
+      background: #EAF8F1;
+      border-color: var(--c-green);
+      box-shadow: 0 4px 0 var(--c-green-dark);
+    }
+
+    .diff-btn[data-diff="standard"].selected {
+      background: #EAF5FC;
+      border-color: var(--c-blue);
+      box-shadow: 0 4px 0 var(--c-blue-dark);
+    }
+
+    .diff-btn[data-diff="tough"].selected {
+      background: #FFF1EB;
+      border-color: var(--c-orange);
+      box-shadow: 0 4px 0 var(--c-orange-dark);
+    }
+
+    .diff-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .diff-meta {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    /* Footer CTA + Stats */
+    .start-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stats-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 2px solid var(--border-soft);
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--ink);
+      box-shadow: 0 3px 10px rgba(47, 42, 59, 0.05);
+    }
+
+    .stat-badge .stat-val {
+      color: var(--c-purple);
+    }
+
+    .play-btn {
+      flex: 1 1 220px;
+      max-width: 320px;
+      height: 62px;
+      border-radius: var(--radius-pill);
+      background: var(--c-green);
+      color: #FFFFFF;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      box-shadow: 0 6px 0 var(--c-green-dark), 0 12px 24px rgba(82, 183, 136, 0.32);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .play-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 var(--c-green-dark), 0 4px 12px rgba(82, 183, 136, 0.25);
+    }
+
+    .start-version {
+      margin-top: -4px;
+      text-align: right;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+      opacity: 0.85;
+    }
+
+    /* ================= GAMEPLAY SCREEN ================= */
+    #game-screen {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #hud {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(10px + var(--safe-top)) calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
+      background: rgba(255, 253, 247, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 2px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-pill {
+      height: 46px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 2px solid var(--border-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      box-shadow: 0 3px 8px rgba(47, 42, 59, 0.05);
+    }
+
+    .score-star {
+      color: var(--c-yellow-dark);
+      font-size: 1.2rem;
+    }
+
+    .lives-pill {
+      gap: 4px;
+      font-size: 1.15rem;
+    }
+
+    .heart-icon {
+      display: inline-block;
+      color: var(--c-pink);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .heart-icon.lost {
+      color: #DDD5CC;
+      transform: scale(0.75);
+      opacity: 0.55;
+    }
+
+    .infinity-icon {
+      font-size: 1.45rem;
+      color: var(--c-green);
+      line-height: 1;
+    }
+
+    .hud-level-tag {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border-soft);
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--ink-soft);
+    }
+
+    .end-game-btn {
+      height: 48px;
+      padding: 0 20px;
+      border-radius: var(--radius-pill);
+      background: var(--c-pink);
+      color: #FFFFFF;
+      font-size: 1rem;
+      font-weight: 800;
+      box-shadow: 0 4px 0 var(--c-pink-dark);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .end-game-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--c-pink-dark);
+    }
+
+    /* Arena */
+    #arena {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      overflow: hidden;
+      margin-bottom: var(--safe-bottom);
+    }
+
+    /* Dead-Center Berry Purple Target Preview Box */
+    #target-box {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: clamp(138px, 21vmin, 178px);
+      height: clamp(138px, 21vmin, 178px);
+      border-radius: 32px;
+      background: var(--c-purple);
+      box-shadow: 0 8px 0 var(--c-purple-dark), var(--shadow-target);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #target-box:active {
+      transform: translate(-50%, -50%) scale(0.95);
+    }
+
+    #target-box.pulse {
+      animation: targetPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes targetPop {
+      0% { transform: translate(-50%, -50%) scale(0.84); }
+      60% { transform: translate(-50%, -50%) scale(1.07); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .target-timer-svg {
+      position: absolute;
+      inset: -7px;
+      width: calc(100% + 14px);
+      height: calc(100% + 14px);
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .timer-track {
+      fill: none;
+      stroke: rgba(155, 93, 229, 0.18);
+      stroke-width: 7;
+    }
+
+    .timer-bar {
+      fill: none;
+      stroke: var(--c-yellow);
+      stroke-width: 7;
+      stroke-linecap: round;
+      transition: stroke 0.2s ease;
+    }
+
+    .target-graphic {
+      width: 68%;
+      height: 68%;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+
+    .target-graphic svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 3px 6px rgba(47, 42, 59, 0.18));
+    }
+
+    .target-name-pill {
+      margin-top: 4px;
+      padding: 2px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.2);
+      color: #FFFFFF;
+      font-size: clamp(0.76rem, 1.7vmin, 0.94rem);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .target-speak-dot {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+
+    /* Board Items: 3 Nested Layers (Position -> Animation -> Rotation) */
+    #items-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+    }
+
+    .item-pos {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      touch-action: none;
+      /* Generous invisible tap cushion handled by padding inside hit box */
+    }
+
+    .item-anim {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      will-change: transform, opacity;
+      animation: itemEnter 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    }
+
+    @keyframes itemEnter {
+      from { transform: scale(0.45); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .item-rot {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+
+    .item-rot svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 6px 10px rgba(47, 42, 59, 0.14));
+      pointer-events: none;
+    }
+
+    .item-pos:active .item-anim {
+      transform: scale(0.92);
+    }
+
+    /* Feedback animations on .item-anim */
+    .item-pos.is-correct .item-anim {
+      animation: correctPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes correctPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.26); }
+      100% { transform: scale(1.1); opacity: 0.9; }
+    }
+
+    .item-pos.is-wrong {
+      pointer-events: none;
+    }
+
+    .item-pos.is-wrong .item-anim {
+      animation: wrongShake 0.4s ease forwards;
+    }
+
+    @keyframes wrongShake {
+      0% { transform: translateX(0); opacity: 1; }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(5px); }
+      100% { transform: translateX(0) scale(0.88); opacity: 0.32; }
+    }
+
+    /* Easy-mode gentle wiggle hint (User preference Q1) */
+    .item-pos.is-hint .item-anim {
+      animation: gentleWiggle 0.9s ease-in-out 2;
+    }
+
+    .item-pos.is-hint .item-rot svg {
+      filter: drop-shadow(0 0 14px rgba(255, 210, 63, 0.95)) drop-shadow(0 6px 12px rgba(155, 93, 229, 0.25));
+    }
+
+    @keyframes gentleWiggle {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.12) rotate(-7deg); }
+      45% { transform: scale(1.14) rotate(7deg); }
+      70% { transform: scale(1.1) rotate(-5deg); }
+      85% { transform: scale(1.06) rotate(4deg); }
+    }
+
+    /* Missed reveal highlight on Standard/Tough timeout */
+    .item-pos.is-reveal .item-anim {
+      animation: revealPulse 0.6s ease-in-out;
+    }
+
+    @keyframes revealPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.22); }
+    }
+
+    /* Sparkle Burst Particles */
+    .sparkle-particle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 15;
+      animation: sparkleFly 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes sparkleFly {
+      0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.15); opacity: 0; }
+    }
+
+    /* ================= MODALS & OVERLAYS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(47, 42, 59, 0.38);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-base);
+      border: 3px solid var(--border-soft);
+      border-radius: 30px;
+      padding: 28px 24px 24px;
+      box-shadow: var(--shadow-float);
+      text-align: center;
+      animation: modalPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes modalPop {
+      from { transform: scale(0.86); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .modal-card p {
+      margin: 0 0 22px;
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      line-height: 1.4;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary, .btn-secondary, .btn-danger {
+      flex: 1 1 150px;
+      height: 54px;
+      padding: 0 20px;
+      border-radius: var(--radius-pill);
+      font-size: 1.08rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .btn-primary {
+      background: var(--c-green);
+      color: #FFFFFF;
+      box-shadow: 0 5px 0 var(--c-green-dark);
+    }
+    .btn-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--c-green-dark); }
+
+    .btn-danger {
+      background: var(--c-pink);
+      color: #FFFFFF;
+      box-shadow: 0 5px 0 var(--c-pink-dark);
+    }
+    .btn-danger:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--c-pink-dark); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 2px solid var(--border-soft);
+      box-shadow: 0 5px 0 #DDD3C3;
+    }
+    .btn-secondary:active { transform: translateY(3px); box-shadow: 0 2px 0 #DDD3C3; }
+
+    /* Game Over / Victory Screen */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 55;
+    }
+
+    .end-stars {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+
+    .end-star {
+      color: #E2D9CB;
+      transition: transform 0.3s ease;
+    }
+
+    .end-star.lit {
+      color: var(--c-yellow);
+      filter: drop-shadow(0 3px 0 var(--c-yellow-dark));
+      animation: starBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    }
+
+    .end-star.lit:nth-child(2) { animation-delay: 0.12s; }
+    .end-star.lit:nth-child(3) { animation-delay: 0.24s; }
+
+    @keyframes starBounce {
+      from { transform: scale(0.3) rotate(-20deg); opacity: 0; }
+      to { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .end-score-summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-soft);
+      border: 2px solid var(--border-soft);
+      font-weight: 800;
+      font-size: 1.05rem;
+      margin-bottom: 22px;
+    }
+
+    /* ================= INTERACTIVE CATALOGUE MODAL ================= */
+    #catalogue-modal .catalogue-panel {
+      width: 100%;
+      max-width: 920px;
+      height: min(88vh, 760px);
+      background: var(--bg-base);
+      border: 3px solid var(--border-soft);
+      border-radius: 30px;
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modalPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .catalogue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px 12px;
+      background: var(--bg-warm);
+      border-bottom: 2px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+
+    .catalogue-title-group h2 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 900;
+    }
+
+    .catalogue-title-group p {
+      margin: 2px 0 0;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .close-cat-btn {
+      height: 46px;
+      padding: 0 20px;
+      border-radius: var(--radius-pill);
+      background: var(--c-pink);
+      color: #FFFFFF;
+      font-size: 1rem;
+      font-weight: 800;
+      box-shadow: 0 4px 0 var(--c-pink-dark);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .close-cat-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--c-pink-dark);
+    }
+
+    .catalogue-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 20px;
+      background: var(--bg-base);
+      border-bottom: 2px solid var(--border-soft);
+      overflow-x: auto;
+      touch-action: pan-x;
+      flex-shrink: 0;
+    }
+
+    .cat-tab {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-soft);
+      border: 2px solid var(--border-soft);
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .cat-tab.active {
+      background: var(--c-purple);
+      border-color: var(--c-purple-dark);
+      color: #FFFFFF;
+    }
+
+    .cat-tab-count {
+      font-size: 0.78rem;
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+      background: rgba(47, 42, 59, 0.08);
+    }
+
+    .cat-tab.active .cat-tab-count {
+      background: rgba(255, 255, 255, 0.24);
+      color: #FFFFFF;
+    }
+
+    .catalogue-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      touch-action: pan-y;
+      padding: 18px 20px 24px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .catalogue-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+      gap: 12px;
+    }
+
+    .catalogue-grid.compact {
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    }
+
+    .cat-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 14px 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 2px solid var(--border-soft);
+      box-shadow: 0 4px 0 #E5DCCD;
+      text-align: center;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease;
+    }
+
+    .cat-card:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #E5DCCD;
+    }
+
+    .cat-card.bouncing {
+      border-color: var(--c-purple);
+      animation: catBounce 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes catBounce {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .cat-card-art {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+    }
+
+    .catalogue-grid.compact .cat-card-art {
+      width: 58px;
+      height: 58px;
+    }
+
+    .cat-card-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cat-card-name {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .cat-card-sound {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--c-purple);
+      line-height: 1.15;
+    }
+
+    /* ================= RELAXED MODE, MILESTONE TOAST & PARENT SETTINGS (v7.0.0) ================= */
+    #target-box.is-relaxed .timer-bar {
+      stroke: rgba(255, 255, 255, 0.55);
+    }
+
+    .parent-gear-btn {
+      padding: 0 12px;
+      min-width: 46px;
+      font-size: 1.15rem;
+    }
+
+    .milestone-toast {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px) scale(0.92);
+      z-index: 18;
+      padding: 10px 22px;
+      border-radius: var(--radius-pill);
+      background: var(--c-yellow);
+      border: 2.5px solid var(--c-yellow-dark);
+      box-shadow: 0 5px 0 var(--c-yellow-dark), var(--shadow-float);
+      color: var(--ink);
+      font-size: 1.1rem;
+      font-weight: 900;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease;
+    }
+
+    .milestone-toast.hidden {
+      display: none;
+    }
+
+    .milestone-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    /* Parent Math Gate */
+    .gate-question {
+      display: inline-block;
+      margin: 0 auto 18px;
+      padding: 12px 26px;
+      border-radius: var(--radius-pill);
+      background: #F6EEFF;
+      border: 2.5px solid var(--c-purple);
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .gate-choices {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .gate-choice-btn {
+      height: 58px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 2.5px solid var(--border-soft);
+      box-shadow: 0 4px 0 #DDD3C3;
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.15s ease;
+    }
+
+    .gate-choice-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #DDD3C3;
+    }
+
+    .modal-card.gate-shake {
+      animation: gateShake 0.36s ease;
+    }
+
+    @keyframes gateShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(4px); }
+    }
+
+    /* Parent Settings Panel */
+    .parent-panel {
+      width: 100%;
+      max-width: 620px;
+      max-height: min(88vh, 760px);
+      background: var(--bg-base);
+      border: 3px solid var(--border-soft);
+      border-radius: 30px;
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modalPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .parent-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .setting-group {
+      background: var(--surface);
+      border: 2px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      text-align: left;
+      box-shadow: 0 3px 10px rgba(47, 42, 59, 0.04);
+    }
+
+    .setting-group-danger {
+      background: #FFF6F8;
+      border-color: #F4CED8;
+    }
+
+    .setting-label {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+
+    .setting-desc {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      margin-bottom: 10px;
+      line-height: 1.35;
+    }
+
+    .setting-sub {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1.5px dashed var(--border-soft);
+    }
+
+    .setting-sub.hidden {
+      display: none;
+    }
+
+    .setting-sub-label {
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-soft);
+      margin: 4px 0 8px;
+    }
+
+    .seg-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      flex: 1 1 80px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-soft);
+      border: 2px solid var(--border-soft);
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink-soft);
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--c-purple);
+      border-color: var(--c-purple-dark);
+      color: #FFFFFF;
+      box-shadow: 0 3px 0 var(--c-purple-dark);
+    }
+
+    .voice-picker-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .voice-select {
+      flex: 1 1 200px;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border-soft);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .test-voice-btn {
+      height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      background: var(--c-blue);
+      color: #FFFFFF;
+      font-size: 0.92rem;
+      font-weight: 800;
+      box-shadow: 0 3px 0 var(--c-blue-dark);
+      white-space: nowrap;
+    }
+
+    .test-voice-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--c-blue-dark);
+    }
+
+    .pack-toggle-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pack-toggle-chip {
+      height: 42px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      background: #F4EFE6;
+      border: 2px solid var(--border-soft);
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pack-toggle-chip.is-on {
+      background: #F6EEFF;
+      border-color: var(--c-purple);
+      color: var(--c-purple-dark);
+    }
+
+    .pack-toggle-chip.is-locked {
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+
+    .reset-stats-btn {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 2px solid var(--c-pink);
+      color: var(--c-pink-dark);
+      font-size: 0.94rem;
+      font-weight: 800;
+    }
+
+    .reset-stats-btn.is-armed {
+      background: var(--c-pink);
+      color: #FFFFFF;
+      box-shadow: 0 3px 0 var(--c-pink-dark);
+    }
+
+    /* Responsive Breakpoints (Portrait iPad & Smaller Viewports) */
+    @media (max-width: 700px) {
+      .pack-grid {
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      }
+      .hud-level-tag {
+        display: none;
+      }
+      .hud-pill {
+        padding: 0 12px;
+        font-size: 0.95rem;
+      }
+      .end-game-btn {
+        padding: 0 14px;
+        font-size: 0.92rem;
+      }
+    }
+
+    @media (max-height: 680px) {
+      .start-shell { gap: 10px; }
+      .section-card { padding: 12px 14px; }
+      .pack-icon { width: 42px; height: 42px; }
+      .play-btn { height: 54px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <div class="bg-blob b1"></div>
+    <div class="bg-blob b2"></div>
+    <div class="bg-blob b3"></div>
+  </div>
+
+  <main class="app">
+    <!-- ================= START SCREEN ================= -->
+    <section id="start-screen" class="screen" aria-label="Start Screen">
+      <div class="start-shell">
+        <header class="start-topbar">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="36" height="36">
+                <polygon points="32,6 39,23 58,24 43,36 48,55 32,44 16,55 21,36 6,24 25,23" fill="#FFD23F" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="brand-text">
+              <h1>Shape Snap</h1>
+              <p id="brand-subtitle">Find the match &amp; reach 20 stars!</p>
+            </div>
+          </div>
+
+          <div class="start-actions-top">
+            <button id="start-voice-btn" class="icon-pill-btn" type="button" aria-label="Toggle Voice Callouts" title="Voice Callouts">
+              <span class="btn-icon" aria-hidden="true">🗣️</span>
+              <span class="btn-label">Voice</span>
+            </button>
+            <button id="start-mute-btn" class="icon-pill-btn" type="button" aria-label="Toggle Sound Effects" title="Sound Effects">
+              <span class="btn-icon" aria-hidden="true">🔊</span>
+              <span class="btn-label">SFX</span>
+            </button>
+            <button id="open-catalogue-btn" class="icon-pill-btn catalogue-btn" type="button">
+              <span aria-hidden="true">📖</span>
+              <span>Catalogue</span>
+            </button>
+            <button id="open-parent-btn" class="icon-pill-btn parent-gear-btn" type="button" aria-label="Parent Settings" title="Parent Settings">
+              <span aria-hidden="true">⚙️</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="section-card">
+          <h2 class="section-label">1. Choose a Pack</h2>
+          <div id="pack-grid" class="pack-grid" role="radiogroup" aria-label="Theme Pack"></div>
+        </div>
+
+        <div class="section-card">
+          <h2 class="section-label">2. Choose a Level</h2>
+          <div id="diff-grid" class="diff-grid" role="radiogroup" aria-label="Difficulty Level">
+            <button class="diff-btn" type="button" data-diff="easy" role="radio" aria-checked="false">
+              <span class="diff-title">Easy</span>
+              <span class="diff-meta">5 items · 5s · ∞ tries</span>
+            </button>
+            <button class="diff-btn" type="button" data-diff="standard" role="radio" aria-checked="true">
+              <span class="diff-title">Standard</span>
+              <span class="diff-meta">7 items · 4s · 5 ♥</span>
+            </button>
+            <button class="diff-btn" type="button" data-diff="tough" role="radio" aria-checked="false">
+              <span class="diff-title">Tough</span>
+              <span class="diff-meta">10 items · 3s · 3 ♥</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="start-footer">
+          <div class="stats-row" aria-live="polite">
+            <div class="stat-badge">
+              <span aria-hidden="true">⭐</span>
+              <span>Best: <span id="stat-best" class="stat-val">0/20</span></span>
+            </div>
+            <div class="stat-badge">
+              <span aria-hidden="true">🏆</span>
+              <span><span id="stat-wins-label">Wins:</span> <span id="stat-wins" class="stat-val">0</span></span>
+            </div>
+          </div>
+
+          <button id="start-play-btn" class="play-btn" type="button">
+            <span>Play!</span>
+            <span aria-hidden="true">▶</span>
+          </button>
+        </div>
+        <div id="app-version" class="start-version" aria-label="App Version">v7.0.0</div>
+      </div>
+    </section>
+
+    <!-- ================= GAMEPLAY SCREEN ================= -->
+    <section id="game-screen" class="screen hidden" aria-label="Game Board">
+      <header id="hud">
+        <div class="hud-left">
+          <div class="hud-pill" aria-label="Score">
+            <span class="score-star" aria-hidden="true">★</span>
+            <span id="hud-score">0 / 20</span>
+          </div>
+          <div id="hud-lives" class="hud-pill lives-pill" aria-label="Lives"></div>
+          <span id="hud-level-tag" class="hud-level-tag">Shapes · Standard</span>
+        </div>
+
+        <div class="hud-right">
+          <button id="hud-voice-btn" class="icon-pill-btn" type="button" aria-label="Toggle Voice Callouts" title="Voice Callouts">
+            <span class="btn-icon" aria-hidden="true">🗣️</span>
+          </button>
+          <button id="hud-mute-btn" class="icon-pill-btn" type="button" aria-label="Toggle Sound Effects" title="Sound Effects">
+            <span class="btn-icon" aria-hidden="true">🔊</span>
+          </button>
+          <button id="end-game-btn" class="end-game-btn" type="button">
+            <span>End Game</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="arena">
+        <div id="items-layer" aria-label="Selectable Items"></div>
+        <div id="milestone-toast" class="milestone-toast hidden" aria-live="polite"></div>
+
+        <button id="target-box" type="button" aria-label="Target Preview — Tap to hear name">
+          <svg class="target-timer-svg" viewBox="0 0 180 180" aria-hidden="true">
+            <rect class="timer-track" x="5" y="5" width="170" height="170" rx="36" ry="36" />
+            <rect id="timer-bar" class="timer-bar" x="5" y="5" width="170" height="170" rx="36" ry="36" />
+          </svg>
+          <span class="target-speak-dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+              <path d="M18.8 5.8a9 9 0 0 1 0 12.4"/>
+            </svg>
+          </span>
+          <div id="target-graphic" class="target-graphic"></div>
+          <div id="target-name" class="target-name-pill"></div>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= PAUSE / END GAME CONFIRMATION ================= -->
+  <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-card">
+      <h2 id="pause-title">Take a Break?</h2>
+      <p id="pause-msg">The timer is paused. Would you like to keep playing or end this round?</p>
+      <div class="modal-actions">
+        <button id="keep-playing-btn" class="btn-primary" type="button">Keep Playing</button>
+        <button id="confirm-end-btn" class="btn-danger" type="button">End Round</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= GAME OVER / WIN OVERLAY ================= -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+  <div id="gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+    <div class="modal-card">
+      <div id="end-stars" class="end-stars" aria-hidden="true">
+        <span class="end-star">★</span>
+        <span class="end-star">★</span>
+        <span class="end-star">★</span>
+      </div>
+      <h2 id="gameover-title">You Win!</h2>
+      <p id="gameover-subtitle">Amazing job finding all 20 matches!</p>
+      <div class="end-score-summary">
+        <span>Score: <strong id="end-score-val">20 / 20</strong></span>
+        <span>·</span>
+        <span>Best: <strong id="end-best-val">20 / 20</strong></span>
+      </div>
+      <div class="modal-actions">
+        <button id="play-again-btn" class="btn-primary" type="button">Play Again</button>
+        <button id="change-level-btn" class="btn-secondary" type="button">Change Level</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= INTERACTIVE CATALOGUE MODAL ================= -->
+  <div id="catalogue-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="catalogue-title">
+    <div class="catalogue-panel">
+      <div class="catalogue-header">
+        <div class="catalogue-title-group">
+          <h2 id="catalogue-title">Shape Snap Catalogue</h2>
+          <p>Tap any card to hear its name!</p>
+        </div>
+        <button id="close-catalogue-btn" class="close-cat-btn" type="button">
+          <span>Close</span>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+      <div id="catalogue-tabs" class="catalogue-tabs" role="tablist" aria-label="Catalogue Categories"></div>
+      <div class="catalogue-body">
+        <div id="catalogue-grid" class="catalogue-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PARENT MATH GATE ================= -->
+  <div id="parent-gate-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div class="modal-card">
+      <h2 id="gate-title">Parents Only</h2>
+      <p id="gate-hint">Solve to open Parent Settings</p>
+      <div id="gate-question" class="gate-question">What is 3 + 4?</div>
+      <div id="gate-choices" class="gate-choices"></div>
+      <div class="modal-actions">
+        <button id="cancel-gate-btn" class="btn-secondary" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PARENT SETTINGS MODAL ================= -->
+  <div id="parent-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parent-title">
+    <div class="parent-panel">
+      <div class="catalogue-header">
+        <div class="catalogue-title-group">
+          <h2 id="parent-title">Parent Settings</h2>
+          <p>Changes save automatically on this device</p>
+        </div>
+        <button id="close-parent-btn" class="close-cat-btn" type="button">
+          <span>Done</span>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+      <div class="parent-body">
+        <div class="setting-group">
+          <div class="setting-label">Timer Mode</div>
+          <div class="setting-desc">Relaxed removes the countdown timer while keeping each level’s hearts.</div>
+          <div id="parent-timer-row" class="seg-row" role="group" aria-label="Timer Mode">
+            <button class="seg-btn" type="button" data-val="timed">Timed</button>
+            <button class="seg-btn" type="button" data-val="relaxed">Relaxed (Untimed)</button>
+          </div>
+          <div id="parent-hint-group" class="setting-sub hidden">
+            <div class="setting-sub-label">Gentle Auto-Wiggle Hint</div>
+            <div id="parent-hint-row" class="seg-row" role="group" aria-label="Gentle Auto-Wiggle Hint">
+              <button class="seg-btn" type="button" data-val="0">Off</button>
+              <button class="seg-btn" type="button" data-val="6">6s</button>
+              <button class="seg-btn" type="button" data-val="8">8s</button>
+              <button class="seg-btn" type="button" data-val="10">10s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label">Round Length</div>
+          <div class="setting-desc">Best &amp; Wins are tracked separately for each round length.</div>
+          <div id="parent-goal-row" class="seg-row" role="group" aria-label="Round Length">
+            <button class="seg-btn" type="button" data-val="10">10</button>
+            <button class="seg-btn" type="button" data-val="20">20</button>
+            <button class="seg-btn" type="button" data-val="30">30</button>
+            <button class="seg-btn" type="button" data-val="endless">Endless</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label">Voice &amp; Speech</div>
+          <div class="setting-sub-label">Speech Speed</div>
+          <div id="parent-rate-row" class="seg-row" role="group" aria-label="Speech Speed">
+            <button class="seg-btn" type="button" data-val="0.78">Slow</button>
+            <button class="seg-btn" type="button" data-val="0.92">Normal</button>
+            <button class="seg-btn" type="button" data-val="1.05">Brisk</button>
+          </div>
+          <div class="voice-picker-row">
+            <select id="parent-voice-select" class="voice-select" aria-label="iPad Voice"></select>
+            <button id="test-voice-btn" class="test-voice-btn" type="button">Test Voice</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label">Visible Packs on Start Screen</div>
+          <div class="setting-desc">Hidden packs stay available inside the Catalogue soundboard.</div>
+          <div id="parent-packs-grid" class="pack-toggle-grid"></div>
+        </div>
+
+        <div class="setting-group setting-group-danger">
+          <div class="setting-label">Saved Progress</div>
+          <div class="setting-desc">Clears all saved Best scores and Wins on this device.</div>
+          <button id="reset-stats-btn" class="reset-stats-btn" type="button">Reset All Stats</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. CONSTANTS, PALETTE & PERSISTENCE KEYS (session-log.md Section 8)
+       * ===================================================================== */
+      const APP_VERSION = 'v7.0.0';
+      const WIN_SCORE = 20;
+      const STORAGE_KEYS = {
+        records: 'shapeSnap_records_v3',
+        theme: 'shapeSnap_theme_v3',
+        diff: 'shapeSnap_diff_v2',
+        muted: 'shapeSnap_muted_v1',
+        voiceMuted: 'shapeSnap_voiceMuted_v2',
+        settings: 'shapeSnap_settings_v1'
+      };
+      const DEFAULT_SETTINGS = {
+        timerMode: 'timed', // 'timed' | 'relaxed'
+        relaxedHintSec: 8,  // 0 (off) | 6 | 8 | 10
+        winScore: 20,       // 10 | 20 | 30 | 'endless'
+        voiceRate: 0.92,    // 0.78 | 0.92 | 1.05
+        voiceURI: '',       // '' = Auto
+        visiblePacks: ['polygons', 'vehicles', 'animals', 'alphabets', 'numbers']
+      };
+
+      const INK = '#2F2A3B';
+      const CORE_PALETTE = [
+        '#FFD23F', // Sunshine Yellow
+        '#FF6B8B', // Bubblegum Pink
+        '#4EA8DE', // Sky Blue
+        '#52B788', // Meadow Green
+        '#FF8A5B', // Juicy Orange
+        '#9B5DE5'  // Berry Purple
+      ];
+
+      // 10 high-contrast toddler-bright colors for Shapes pack (Tough = 10 items)
+      const SHAPE_COLORS = [
+        '#FFD23F', // Sunshine Yellow
+        '#FF6B8B', // Bubblegum Pink
+        '#4EA8DE', // Sky Blue
+        '#52B788', // Meadow Green
+        '#FF8A5B', // Juicy Orange
+        '#9B5DE5', // Berry Purple
+        '#FF5964', // Strawberry Red
+        '#2EC4B6', // Bright Teal
+        '#6C7AF2', // Periwinkle Blue
+        '#95D13B'  // Apple Lime
+      ];
+
+      const DIFFICULTIES = {
+        easy: {
+          id: 'easy',
+          label: 'Easy',
+          timerMs: 5000,
+          count: 5,
+          scale: 1.24,
+          tiltStart: Infinity,
+          lives: Infinity
+        },
+        standard: {
+          id: 'standard',
+          label: 'Standard',
+          timerMs: 4000,
+          count: 7,
+          scale: 1.0,
+          tiltStart: 10,
+          lives: 5
+        },
+        tough: {
+          id: 'tough',
+          label: 'Tough',
+          timerMs: 3000,
+          count: 10,
+          scale: 0.84,
+          tiltStart: 0,
+          lives: 3
+        }
+      };
+
+      /* =====================================================================
+       * 2. ALL 5 THEME PACKS & 67 INLINE SVG ASSETS
+       * ===================================================================== */
+      function badgeWrap(innerSvg) {
+        return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#E8DFD1" stroke-width="3.5"/>
+          <circle cx="50" cy="50" r="42" fill="#FFFDF7"/>
+          ${innerSvg}
+        </svg>`;
+      }
+
+      const POLYGON_ITEMS = [
+        {
+          id: 'circle', name: 'Circle',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="39" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4"`}/>
+            ${isTarget ? '' : '<path d="M28 36 A26 26 0 0 1 46 22" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="5" stroke-linecap="round"/>'}
+          </svg>`
+        },
+        {
+          id: 'square', name: 'Square',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <rect x="14" y="14" width="72" height="72" rx="12" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4"`}/>
+            ${isTarget ? '' : '<line x1="25" y1="24" x2="46" y2="24" stroke="rgba(255,255,255,0.45)" stroke-width="5" stroke-linecap="round"/>'}
+          </svg>`
+        },
+        {
+          id: 'triangle', name: 'Triangle',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M50 12 L88 83 Q90 87 85 87 L15 87 Q10 87 12 83 Z" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'star', name: 'Star',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="50,9 61,35 90,37 68,55 75,84 50,68 25,84 32,55 10,37 39,35" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'hexagon', name: 'Hexagon',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="50,10 85,30 85,70 50,90 15,70 15,30" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'diamond', name: 'Diamond',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="50,8 82,50 50,92 18,50" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'heart', name: 'Heart',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M50 86 C47 84 13 61 13 36 C13 21 24 12 36 12 C44 12 48 17 50 22 C52 17 56 12 64 12 C76 12 87 21 87 36 C87 61 53 84 50 86 Z" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'arrow', name: 'Arrow',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="10,36 52,36 52,18 90,50 52,82 52,64 10,64" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'plus', name: 'Plus',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M37 14 H63 V37 H86 V63 H63 V86 H37 V63 H14 V37 H37 Z" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4" stroke-linejoin="round"`}/>
+          </svg>`
+        },
+        {
+          id: 'rectangle', name: 'Rectangle',
+          render: (fill, isTarget) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <rect x="8" y="27" width="84" height="46" rx="10" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="4"`}/>
+            ${isTarget ? '' : '<line x1="18" y1="36" x2="42" y2="36" stroke="rgba(255,255,255,0.45)" stroke-width="5" stroke-linecap="round"/>'}
+          </svg>`
+        }
+      ];
+
+      const VEHICLE_ITEMS = [
+        {
+          id: 'excavator', name: 'Excavator', sound: 'Dig, dig!',
+          render: () => badgeWrap(`
+            <!-- Tracks -->
+            <rect x="16" y="65" width="42" height="14" rx="7" fill="#5A516B" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="24" cy="72" r="3.5" fill="#FFD23F"/><circle cx="37" cy="72" r="3.5" fill="#FFD23F"/><circle cx="50" cy="72" r="3.5" fill="#FFD23F"/>
+            <!-- Cab -->
+            <rect x="20" y="42" width="32" height="23" rx="6" fill="#FFD23F" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="33" y="46" width="15" height="12" rx="3" fill="#B8E3FF" stroke="${INK}" stroke-width="2.2"/>
+            <!-- Arm & Bucket -->
+            <path d="M51 50 L66 28 L80 45" fill="none" stroke="#FF8A5B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M51 50 L66 28 L80 45" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M74 45 L88 47 L84 62 Q75 64 72 55 Z" fill="#5A516B" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+          `)
+        },
+        {
+          id: 'dump_truck', name: 'Dump Truck', sound: 'Dump, crash!',
+          render: () => badgeWrap(`
+            <!-- Dirt pile -->
+            <path d="M22 44 Q33 27 48 34 Q56 36 58 46 Z" fill="#C98A5B" stroke="${INK}" stroke-width="2.4"/>
+            <!-- Tilted Dump Bed -->
+            <polygon points="15,43 57,37 61,61 21,64" fill="#FFD23F" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <!-- Cab -->
+            <path d="M60 44 H77 L84 54 V66 H60 Z" fill="#FF6B8B" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <rect x="64" y="48" width="11" height="9" rx="2" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <!-- Chassis & Wheels -->
+            <rect x="20" y="63" width="64" height="7" rx="3" fill="#5A516B" stroke="${INK}" stroke-width="2.2"/>
+            <circle cx="31" cy="72" r="9" fill="${INK}"/><circle cx="31" cy="72" r="4" fill="#FFFDF7"/>
+            <circle cx="71" cy="72" r="9" fill="${INK}"/><circle cx="71" cy="72" r="4" fill="#FFFDF7"/>
+          `)
+        },
+        {
+          id: 'bulldozer', name: 'Bulldozer', sound: 'Push, rumble!',
+          render: () => badgeWrap(`
+            <!-- Front Blade -->
+            <path d="M23 44 Q14 58 22 76 L29 76 L29 44 Z" fill="#9EABB8" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <line x1="28" y1="62" x2="40" y2="62" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+            <!-- Body & Cab -->
+            <rect x="38" y="46" width="42" height="20" rx="5" fill="#FF8A5B" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="52" y="29" width="24" height="19" rx="4" fill="#FFD23F" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="56" y="33" width="15" height="11" rx="2" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <rect x="42" y="34" width="4" height="12" rx="2" fill="#5A516B" stroke="${INK}" stroke-width="1.8"/>
+            <!-- Treads -->
+            <rect x="36" y="64" width="46" height="14" rx="7" fill="#5A516B" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="44" cy="71" r="3.5" fill="#FFD23F"/><circle cx="59" cy="71" r="3.5" fill="#FFD23F"/><circle cx="74" cy="71" r="3.5" fill="#FFD23F"/>
+          `)
+        },
+        {
+          id: 'crane', name: 'Crane', sound: 'Lift, swing!',
+          render: () => badgeWrap(`
+            <!-- Guy-wire support cables from A-frame peak -->
+            <line x1="39" y1="16" x2="21" y2="29" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+            <line x1="39" y1="16" x2="75" y2="29.5" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+            <!-- A-frame peak apex -->
+            <polygon points="34.5,29 39,14.5 43.5,29" fill="#FFD23F" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+            <!-- Tall vertical yellow lattice mast -->
+            <rect x="35" y="29" width="8" height="48" fill="#FFD23F" stroke="${INK}" stroke-width="2.4"/>
+            <path d="M35 37 L43 45 L35 53 L43 61 L35 69 L43 76 M43 37 L35 45 L43 53 L35 61 L43 69 L35 76" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+            <!-- Concrete base pedestal -->
+            <rect x="29.5" y="75.5" width="19" height="6.5" rx="2.5" fill="#5A516B" stroke="${INK}" stroke-width="2.4"/>
+            <!-- Left counterweight block -->
+            <rect x="19" y="34.5" width="9" height="11" rx="2" fill="#9EABB8" stroke="${INK}" stroke-width="2.3"/>
+            <line x1="23.5" y1="35" x2="23.5" y2="45" stroke="${INK}" stroke-width="1.5"/>
+            <!-- Horizontal yellow truss jib & counter-jib -->
+            <polygon points="18,29.5 39,27.5 84,30 84,34 39,35 18,35" fill="#FFD23F" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M23 34.5 L28 29.5 L33 34.5 M44 34.5 L50 28.5 L56 34.5 L62 29 L68 34 L74 29.8 L80 33.8" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Operator cab (white body + sky-blue window) -->
+            <rect x="42" y="35" width="10.5" height="9.5" rx="2" fill="#FFFFFF" stroke="${INK}" stroke-width="2.2"/>
+            <rect x="46" y="37" width="5" height="5.5" rx="1" fill="#B8E3FF" stroke="${INK}" stroke-width="1.5"/>
+            <!-- Trolley, hoist cable, hook & lifted load -->
+            <rect x="65" y="34" width="8" height="4" rx="1.5" fill="#FF8A5B" stroke="${INK}" stroke-width="2"/>
+            <line x1="69" y1="38" x2="69" y2="52" stroke="${INK}" stroke-width="2.1"/>
+            <rect x="66.5" y="51" width="5" height="4.5" rx="1.2" fill="#FFD23F" stroke="${INK}" stroke-width="1.8"/>
+            <path d="M69 55.5 C69 58 71.5 58.5 71 60.5 C70.5 62 67.5 62 67 60" fill="none" stroke="#FF6B8B" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M69 60.5 L62 67 M69 60.5 L76 67" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+            <rect x="59" y="66.5" width="20" height="7.5" rx="2" fill="#FF8A5B" stroke="${INK}" stroke-width="2.3"/>
+            <line x1="63" y1="70.2" x2="75" y2="70.2" stroke="#FFD23F" stroke-width="2" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'cement_mixer', name: 'Cement Mixer', sound: 'Spin, pour!',
+          render: () => badgeWrap(`
+            <!-- Mixer Drum -->
+            <g transform="rotate(-14 42 46)">
+              <ellipse cx="42" cy="46" rx="24" ry="16" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
+              <path d="M32 31 L27 61 M45 30 L40 62 M57 34 L53 58" stroke="#FF8A5B" stroke-width="5.5"/>
+              <ellipse cx="42" cy="46" rx="24" ry="16" fill="none" stroke="${INK}" stroke-width="2.8"/>
+            </g>
+            <!-- Cab -->
+            <path d="M62 44 H77 L84 55 V66 H62 Z" fill="#52B788" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <rect x="66" y="48" width="10" height="9" rx="2" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <!-- Base & Wheels -->
+            <rect x="18" y="62" width="66" height="7" rx="3" fill="#5A516B" stroke="${INK}" stroke-width="2.2"/>
+            <circle cx="30" cy="72" r="8.5" fill="${INK}"/><circle cx="30" cy="72" r="3.8" fill="#FFFDF7"/>
+            <circle cx="72" cy="72" r="8.5" fill="${INK}"/><circle cx="72" cy="72" r="3.8" fill="#FFFDF7"/>
+          `)
+        },
+        {
+          id: 'steamroller', name: 'Steamroller', sound: 'Roll, squish!',
+          render: () => badgeWrap(`
+            <!-- Big Front Steel Drum Roller -->
+            <circle cx="30" cy="63" r="16" fill="#B4BEC8" stroke="${INK}" stroke-width="3"/>
+            <circle cx="30" cy="63" r="7" fill="#7D8996" stroke="${INK}" stroke-width="2.2"/>
+            <!-- Frame & Cab -->
+            <path d="M30 47 H75 V66 H45 Z" fill="#FFD23F" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <rect x="49" y="29" width="24" height="20" rx="4" fill="#FF8A5B" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="53" y="33" width="15" height="11" rx="2" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <rect x="46" y="24" width="30" height="6" rx="3" fill="#FFD23F" stroke="${INK}" stroke-width="2.4"/>
+            <!-- Rear Wheel -->
+            <circle cx="70" cy="69" r="11" fill="${INK}"/><circle cx="70" cy="69" r="5" fill="#FFD23F"/>
+          `)
+        },
+        {
+          id: 'forklift', name: 'Forklift', sound: 'Beep, lift!',
+          render: () => badgeWrap(`
+            <!-- Vertical Mast & Forks -->
+            <rect x="64" y="24" width="5.5" height="50" rx="2.5" fill="#5A516B" stroke="${INK}" stroke-width="2.2"/>
+            <path d="M69 66 H87 V71 H67 Z" fill="#9EABB8" stroke="${INK}" stroke-width="2.2"/>
+            <!-- Crate on Forks -->
+            <rect x="70" y="47" width="17" height="18" rx="3" fill="#E6A96B" stroke="${INK}" stroke-width="2.4"/>
+            <line x1="70" y1="56" x2="87" y2="56" stroke="${INK}" stroke-width="1.8"/>
+            <!-- Compact Cab & Body -->
+            <path d="M24 31 H52 L58 51 H24 Z" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+            <rect x="20" y="51" width="44" height="20" rx="6" fill="#FF6B8B" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="38" cy="44" r="5" fill="#FFD23F" stroke="${INK}" stroke-width="2"/>
+            <!-- Wheels -->
+            <circle cx="30" cy="73" r="8" fill="${INK}"/><circle cx="30" cy="73" r="3.5" fill="#FFFDF7"/>
+            <circle cx="56" cy="73" r="8" fill="${INK}"/><circle cx="56" cy="73" r="3.5" fill="#FFFDF7"/>
+          `)
+        },
+        {
+          id: 'tow_truck', name: 'Tow Truck', sound: 'Hook, tow!',
+          render: () => badgeWrap(`
+            <!-- Tow Boom & Hook -->
+            <path d="M38 56 L18 33 L24 29 L45 54 Z" fill="#FFD23F" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+            <line x1="20" y1="33" x2="20" y2="50" stroke="${INK}" stroke-width="2.2"/>
+            <path d="M20 50 C16 54 17 59 22 59 C25 59 26 56 24 54" fill="none" stroke="#FF6B8B" stroke-width="3" stroke-linecap="round"/>
+            <!-- Truck Body & Cab -->
+            <rect x="26" y="55" width="32" height="14" rx="3" fill="#4EA8DE" stroke="${INK}" stroke-width="2.8"/>
+            <path d="M56 39 H74 L84 52 V69 H56 Z" fill="#4EA8DE" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <rect x="61" y="44" width="12" height="10" rx="2" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <!-- Flashing Light -->
+            <rect x="61" y="33" width="9" height="6" rx="3" fill="#FF8A5B" stroke="${INK}" stroke-width="2"/>
+            <!-- Wheels -->
+            <circle cx="36" cy="72" r="8.5" fill="${INK}"/><circle cx="36" cy="72" r="3.8" fill="#FFFDF7"/>
+            <circle cx="72" cy="72" r="8.5" fill="${INK}"/><circle cx="72" cy="72" r="3.8" fill="#FFFDF7"/>
+          `)
+        },
+        {
+          id: 'loader', name: 'Loader', sound: 'Scoop, go!',
+          render: () => badgeWrap(`
+            <!-- Big Front Scoop Bucket -->
+            <path d="M13 42 L28 38 L30 62 Q16 64 13 42 Z" fill="#FFD23F" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M27 52 L45 47" stroke="#5A516B" stroke-width="5.5" stroke-linecap="round"/>
+            <!-- Body & Cab -->
+            <rect x="39" y="47" width="42" height="21" rx="6" fill="#52B788" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="49" y="30" width="24" height="19" rx="5" fill="#52B788" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="53" y="34" width="15" height="11" rx="2" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <!-- Big Rugged Wheels -->
+            <circle cx="44" cy="70" r="10.5" fill="${INK}"/><circle cx="44" cy="70" r="4.8" fill="#FFD23F"/>
+            <circle cx="72" cy="70" r="10.5" fill="${INK}"/><circle cx="72" cy="70" r="4.8" fill="#FFD23F"/>
+          `)
+        },
+        {
+          id: 'wrecking_ball', name: 'Wrecking Ball', sound: 'Swing, boom!',
+          render: () => badgeWrap(`
+            <!-- Boom -->
+            <line x1="40" y1="53" x2="73" y2="23" stroke="#9B5DE5" stroke-width="7" stroke-linecap="round"/>
+            <line x1="40" y1="53" x2="73" y2="23" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+            <!-- Chain & Giant Ball -->
+            <line x1="73" y1="23" x2="77" y2="54" stroke="${INK}" stroke-width="2.5" stroke-dasharray="4 3"/>
+            <circle cx="77" cy="61" r="11" fill="#4B4459" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="73" cy="57" r="3" fill="rgba(255,255,255,0.4)"/>
+            <!-- Cab & Treads -->
+            <rect x="19" y="42" width="32" height="23" rx="6" fill="#9B5DE5" stroke="${INK}" stroke-width="2.8"/>
+            <rect x="33" y="46" width="14" height="11" rx="2.5" fill="#B8E3FF" stroke="${INK}" stroke-width="2"/>
+            <rect x="16" y="65" width="39" height="13" rx="6.5" fill="#5A516B" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="24" cy="71.5" r="3" fill="#FFD23F"/><circle cx="35.5" cy="71.5" r="3" fill="#FFD23F"/><circle cx="47" cy="71.5" r="3" fill="#FFD23F"/>
+          `)
+        }
+      ];
+
+      const ANIMAL_ITEMS = [
+        {
+          id: 'dog', name: 'Dog', sound: 'Woof, woof!',
+          render: () => badgeWrap(`
+            <!-- Floppy Ears -->
+            <ellipse cx="23" cy="54" rx="10" ry="20" transform="rotate(14 23 54)" fill="#A66B43" stroke="${INK}" stroke-width="2.8"/>
+            <ellipse cx="77" cy="54" rx="10" ry="20" transform="rotate(-14 77 54)" fill="#A66B43" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Head -->
+            <circle cx="50" cy="52" r="27" fill="#E8B37B" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Cute Spot -->
+            <circle cx="38" cy="46" r="9" fill="#C98A56" opacity="0.7"/>
+            <!-- Eyes -->
+            <circle cx="39" cy="47" r="4.2" fill="${INK}"/><circle cx="37.8" cy="45.6" r="1.4" fill="#FFF"/>
+            <circle cx="61" cy="47" r="4.2" fill="${INK}"/><circle cx="59.8" cy="45.6" r="1.4" fill="#FFF"/>
+            <!-- Snout, Nose, Tongue -->
+            <ellipse cx="50" cy="60" rx="12" ry="9" fill="#FFF5E6"/>
+            <ellipse cx="50" cy="56" rx="6.5" ry="4.5" fill="${INK}"/>
+            <path d="M44 63 Q50 68 56 63" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M47 65 Q50 76 53 65 Z" fill="#FF6B8B" stroke="${INK}" stroke-width="1.8"/>
+          `)
+        },
+        {
+          id: 'cat', name: 'Cat', sound: 'Meow, meow!',
+          render: () => badgeWrap(`
+            <!-- Pointy Ears -->
+            <polygon points="24,47 22,19 44,33" fill="#FF9E64" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <polygon points="27,42 26,26 39,34" fill="#FFB3C6"/>
+            <polygon points="76,47 78,19 56,33" fill="#FF9E64" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <polygon points="73,42 74,26 61,34" fill="#FFB3C6"/>
+            <!-- Head -->
+            <ellipse cx="50" cy="55" rx="28" ry="24" fill="#FF9E64" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Forehead Stripes -->
+            <line x1="50" y1="32" x2="50" y2="41" stroke="#D66838" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="42" y1="34" x2="44" y2="41" stroke="#D66838" stroke-width="3" stroke-linecap="round"/>
+            <line x1="58" y1="34" x2="56" y2="41" stroke="#D66838" stroke-width="3" stroke-linecap="round"/>
+            <!-- Eyes & Nose -->
+            <circle cx="38" cy="52" r="4.2" fill="${INK}"/><circle cx="36.8" cy="50.6" r="1.4" fill="#FFF"/>
+            <circle cx="62" cy="52" r="4.2" fill="${INK}"/><circle cx="60.8" cy="50.6" r="1.4" fill="#FFF"/>
+            <polygon points="46,59 54,59 50,64" fill="#FF6B8B" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M43 66 Q47 69 50 64 Q53 69 57 66" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Whiskers -->
+            <path d="M18 56 L30 58 M18 63 L30 62 M82 56 L70 58 M82 63 L70 62" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'elephant', name: 'Elephant', sound: 'Toot, toot!',
+          render: () => badgeWrap(`
+            <!-- Giant Ears -->
+            <ellipse cx="22" cy="50" rx="15" ry="22" fill="#6BB8E8" stroke="${INK}" stroke-width="2.8"/>
+            <ellipse cx="23" cy="51" rx="9" ry="14" fill="#FFB3C6" opacity="0.7"/>
+            <ellipse cx="78" cy="50" rx="15" ry="22" fill="#6BB8E8" stroke="${INK}" stroke-width="2.8"/>
+            <ellipse cx="77" cy="51" rx="9" ry="14" fill="#FFB3C6" opacity="0.7"/>
+            <!-- Head -->
+            <circle cx="50" cy="48" r="24" fill="#7CC2ED" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Eyes & Cheeks -->
+            <circle cx="40" cy="45" r="3.8" fill="${INK}"/><circle cx="38.8" cy="43.8" r="1.3" fill="#FFF"/>
+            <circle cx="60" cy="45" r="3.8" fill="${INK}"/><circle cx="58.8" cy="43.8" r="1.3" fill="#FFF"/>
+            <circle cx="33" cy="53" r="4" fill="#FF6B8B" opacity="0.45"/>
+            <circle cx="67" cy="53" r="4" fill="#FF6B8B" opacity="0.45"/>
+            <!-- Trunk -->
+            <path d="M44 52 C44 68 45 78 56 79 C63 79 64 73 59 71 C54 71 54 64 55 52" fill="#7CC2ED" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          `)
+        },
+        {
+          id: 'lion', name: 'Lion', sound: 'Roar!',
+          render: () => badgeWrap(`
+            <!-- Fluffy Scalloped Mane -->
+            <g fill="#FF8A5B" stroke="${INK}" stroke-width="2.6">
+              <circle cx="50" cy="24" r="11"/><circle cx="68" cy="30" r="11"/><circle cx="77" cy="48" r="11"/>
+              <circle cx="71" cy="67" r="11"/><circle cx="50" cy="76" r="11"/><circle cx="29" cy="67" r="11"/>
+              <circle cx="23" cy="48" r="11"/><circle cx="32" cy="30" r="11"/>
+            </g>
+            <circle cx="50" cy="50" r="28" fill="#FF8A5B"/>
+            <!-- Ears -->
+            <circle cx="33" cy="33" r="7" fill="#FFD23F" stroke="${INK}" stroke-width="2.4"/>
+            <circle cx="67" cy="33" r="7" fill="#FFD23F" stroke="${INK}" stroke-width="2.4"/>
+            <!-- Face -->
+            <circle cx="50" cy="52" r="21" fill="#FFD23F" stroke="${INK}" stroke-width="2.6"/>
+            <circle cx="42" cy="49" r="3.8" fill="${INK}"/><circle cx="40.8" cy="47.8" r="1.3" fill="#FFF"/>
+            <circle cx="58" cy="49" r="3.8" fill="${INK}"/><circle cx="56.8" cy="47.8" r="1.3" fill="#FFF"/>
+            <polygon points="46,56 54,56 50,61" fill="${INK}" stroke-linejoin="round"/>
+            <path d="M44 63 Q47 67 50 62 Q53 67 56 63" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'frog', name: 'Frog', sound: 'Ribbit, ribbit!',
+          render: () => badgeWrap(`
+            <!-- Big Top Eyes -->
+            <circle cx="34" cy="33" r="12" fill="#52B788" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="66" cy="33" r="12" fill="#52B788" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Wide Frog Face -->
+            <ellipse cx="50" cy="57" rx="31" ry="22" fill="#52B788" stroke="${INK}" stroke-width="2.8"/>
+            <!-- White Eye Circles & Pupils -->
+            <circle cx="34" cy="33" r="7.5" fill="#FFFFFF" stroke="${INK}" stroke-width="2"/>
+            <circle cx="34" cy="33" r="4" fill="${INK}"/><circle cx="32.6" cy="31.6" r="1.4" fill="#FFF"/>
+            <circle cx="66" cy="33" r="7.5" fill="#FFFFFF" stroke="${INK}" stroke-width="2"/>
+            <circle cx="66" cy="33" r="4" fill="${INK}"/><circle cx="64.6" cy="31.6" r="1.4" fill="#FFF"/>
+            <!-- Cheeks & Big Smile -->
+            <circle cx="29" cy="58" r="5" fill="#FF6B8B" opacity="0.55"/>
+            <circle cx="71" cy="58" r="5" fill="#FF6B8B" opacity="0.55"/>
+            <path d="M32 58 Q50 73 68 58" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="46" cy="52" r="1.8" fill="${INK}"/><circle cx="54" cy="52" r="1.8" fill="${INK}"/>
+          `)
+        },
+        {
+          id: 'duck', name: 'Duck', sound: 'Quack, quack!',
+          render: () => badgeWrap(`
+            <!-- Head & Cute Tuft -->
+            <path d="M46 24 Q50 15 55 23 Q60 17 59 26" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="50" cy="51" r="27" fill="#FFD23F" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Eyes -->
+            <circle cx="38" cy="45" r="4.2" fill="${INK}"/><circle cx="36.8" cy="43.6" r="1.4" fill="#FFF"/>
+            <circle cx="62" cy="45" r="4.2" fill="${INK}"/><circle cx="60.8" cy="43.6" r="1.4" fill="#FFF"/>
+            <!-- Cheeks -->
+            <circle cx="29" cy="54" r="4.5" fill="#FF8A5B" opacity="0.45"/>
+            <circle cx="71" cy="54" r="4.5" fill="#FF8A5B" opacity="0.45"/>
+            <!-- Big Orange Duck Bill -->
+            <path d="M33 57 Q50 48 67 57 Q68 69 50 71 Q32 69 33 57 Z" fill="#FF8A5B" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M38 61 Q50 65 62 61" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'bunny', name: 'Bunny', sound: 'Hop, hop!',
+          render: () => badgeWrap(`
+            <!-- Tall Ears -->
+            <ellipse cx="37" cy="27" rx="8.5" ry="20" transform="rotate(-10 37 27)" fill="#FFFDF7" stroke="${INK}" stroke-width="2.8"/>
+            <ellipse cx="37" cy="28" rx="4.5" ry="13" transform="rotate(-10 37 28)" fill="#FFB3C6"/>
+            <ellipse cx="63" cy="27" rx="8.5" ry="20" transform="rotate(10 63 27)" fill="#FFFDF7" stroke="${INK}" stroke-width="2.8"/>
+            <ellipse cx="63" cy="28" rx="4.5" ry="13" transform="rotate(10 63 28)" fill="#FFB3C6"/>
+            <!-- Face -->
+            <ellipse cx="50" cy="60" rx="25" ry="21" fill="#FFFDF7" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="40" cy="56" r="3.8" fill="${INK}"/><circle cx="38.8" cy="54.8" r="1.3" fill="#FFF"/>
+            <circle cx="60" cy="56" r="3.8" fill="${INK}"/><circle cx="58.8" cy="54.8" r="1.3" fill="#FFF"/>
+            <circle cx="32" cy="63" r="4.5" fill="#FF6B8B" opacity="0.45"/>
+            <circle cx="68" cy="63" r="4.5" fill="#FF6B8B" opacity="0.45"/>
+            <!-- Pink Nose & Smile -->
+            <ellipse cx="50" cy="62" rx="4.5" ry="3.2" fill="#FF6B8B" stroke="${INK}" stroke-width="1.8"/>
+            <path d="M44 68 Q47 71 50 66 Q53 71 56 68" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'bear', name: 'Bear', sound: 'Grrr, hug!',
+          render: () => badgeWrap(`
+            <!-- Round Top Ears -->
+            <circle cx="29" cy="31" r="11" fill="#A66B43" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="29" cy="31" r="5.5" fill="#E6B892"/>
+            <circle cx="71" cy="31" r="11" fill="#A66B43" stroke="${INK}" stroke-width="2.8"/>
+            <circle cx="71" cy="31" r="5.5" fill="#E6B892"/>
+            <!-- Face -->
+            <circle cx="50" cy="54" r="26" fill="#A66B43" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Eyes -->
+            <circle cx="39" cy="48" r="4" fill="${INK}"/><circle cx="37.8" cy="46.8" r="1.3" fill="#FFF"/>
+            <circle cx="61" cy="48" r="4" fill="${INK}"/><circle cx="59.8" cy="46.8" r="1.3" fill="#FFF"/>
+            <!-- Snout -->
+            <ellipse cx="50" cy="61" rx="13" ry="10.5" fill="#F2D0B1" stroke="${INK}" stroke-width="2.2"/>
+            <ellipse cx="50" cy="57" rx="5.5" ry="4" fill="${INK}"/>
+            <path d="M45 64 Q50 68 55 64" fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'owl', name: 'Owl', sound: 'Hoo, hoo!',
+          render: () => badgeWrap(`
+            <!-- Ear Tufts -->
+            <polygon points="27,36 24,20 40,28" fill="#9B5DE5" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <polygon points="73,36 76,20 60,28" fill="#9B5DE5" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <!-- Body/Head -->
+            <ellipse cx="50" cy="54" rx="27" ry="26" fill="#9B5DE5" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Belly -->
+            <ellipse cx="50" cy="69" rx="16" ry="10" fill="#E6D5FA"/>
+            <!-- Huge Concentric Owl Eyes -->
+            <circle cx="38" cy="46" r="12" fill="#FFFFFF" stroke="${INK}" stroke-width="2.6"/>
+            <circle cx="62" cy="46" r="12" fill="#FFFFFF" stroke="${INK}" stroke-width="2.6"/>
+            <circle cx="38" cy="46" r="6" fill="#FFD23F" stroke="${INK}" stroke-width="1.8"/>
+            <circle cx="62" cy="46" r="6" fill="#FFD23F" stroke="${INK}" stroke-width="1.8"/>
+            <circle cx="38" cy="46" r="3.4" fill="${INK}"/><circle cx="36.8" cy="44.8" r="1.2" fill="#FFF"/>
+            <circle cx="62" cy="46" r="3.4" fill="${INK}"/><circle cx="60.8" cy="44.8" r="1.2" fill="#FFF"/>
+            <!-- Beak -->
+            <polygon points="50,51 56,58 50,65 44,58" fill="#FF8A5B" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+          `)
+        },
+        {
+          id: 'pig', name: 'Pig', sound: 'Oink, oink!',
+          render: () => badgeWrap(`
+            <!-- Pig Ears -->
+            <path d="M24 41 Q19 22 38 28 Z" fill="#FF8FAD" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M76 41 Q81 22 62 28 Z" fill="#FF8FAD" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <!-- Round Face -->
+            <circle cx="50" cy="54" r="26" fill="#FFB3C6" stroke="${INK}" stroke-width="2.8"/>
+            <!-- Eyes -->
+            <circle cx="38" cy="46" r="4" fill="${INK}"/><circle cx="36.8" cy="44.8" r="1.3" fill="#FFF"/>
+            <circle cx="62" cy="46" r="4" fill="${INK}"/><circle cx="60.8" cy="44.8" r="1.3" fill="#FFF"/>
+            <!-- Big Snout -->
+            <ellipse cx="50" cy="60" rx="14" ry="10" fill="#FF6B8B" stroke="${INK}" stroke-width="2.6"/>
+            <ellipse cx="45" cy="60" rx="2.6" ry="4" fill="${INK}"/>
+            <ellipse cx="55" cy="60" rx="2.6" ry="4" fill="${INK}"/>
+          `)
+        }
+      ];
+
+      function renderGlyphSvg(glyph, fill, isTarget, underlineBar) {
+        const strokeAttr = isTarget ? '' : `stroke="${INK}" stroke-width="4" paint-order="stroke fill"`;
+        const fontSize = glyph.length > 1 ? 58 : 68;
+        const yPos = underlineBar ? 64 : 71;
+        const bar = underlineBar
+          ? `<rect x="27" y="79" width="46" height="8" rx="4" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="2.6"`}/>`
+          : '';
+        // Give uppercase 'I' clear top/bottom bars so it's unmistakable for toddlers
+        if (glyph === 'I') {
+          return `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <rect x="28" y="16" width="44" height="13" rx="6" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="3.2"`}/>
+            <rect x="42" y="25" width="16" height="50" rx="5" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="3.2"`}/>
+            <rect x="28" y="71" width="44" height="13" rx="6" fill="${fill}" ${isTarget ? '' : `stroke="${INK}" stroke-width="3.2"`}/>
+          </svg>`;
+        }
+        return `<svg viewBox="0 0 100 100" aria-hidden="true">
+          <text x="50" y="${yPos}" text-anchor="middle" font-family="'SF Pro Rounded', ui-rounded, 'Nunito', 'Quicksand', 'Hiragino Maru Gothic ProN', system-ui, sans-serif" font-size="${fontSize}" font-weight="900" fill="${fill}" ${strokeAttr}>${glyph}</text>
+          ${bar}
+        </svg>`;
+      }
+
+      const ALPHABET_ITEMS = Array.from({ length: 26 }, (_, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        return {
+          id: `letter_${letter.toLowerCase()}`,
+          name: letter,
+          spoken: letter.toLowerCase(),
+          render: (fill, isTarget) => renderGlyphSvg(letter, fill, isTarget, false)
+        };
+      });
+
+      const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+      const NUMBER_ITEMS = NUMBER_WORDS.map((word, num) => ({
+        id: `num_${num}`,
+        name: String(num),
+        spoken: word,
+        underline: num === 6 || num === 9,
+        render: (fill, isTarget) => renderGlyphSvg(String(num), fill, isTarget, num === 6 || num === 9)
+      }));
+
+      const PACKS = [
+        {
+          id: 'polygons',
+          label: 'Shapes',
+          countLabel: '10 shapes',
+          monochromeTarget: true,
+          maxTiltDeg: 34,
+          colors: SHAPE_COLORS,
+          items: POLYGON_ITEMS,
+          iconSvg: () => POLYGON_ITEMS[3].render('#FFD23F', false)
+        },
+        {
+          id: 'vehicles',
+          label: 'Trucks',
+          countLabel: '10 trucks',
+          monochromeTarget: false,
+          maxTiltDeg: 14,
+          colors: CORE_PALETTE,
+          items: VEHICLE_ITEMS,
+          iconSvg: () => VEHICLE_ITEMS[0].render()
+        },
+        {
+          id: 'animals',
+          label: 'Animals',
+          countLabel: '10 animals',
+          monochromeTarget: false,
+          maxTiltDeg: 14,
+          colors: CORE_PALETTE,
+          items: ANIMAL_ITEMS,
+          iconSvg: () => ANIMAL_ITEMS[3].render()
+        },
+        {
+          id: 'alphabets',
+          label: 'ABC',
+          countLabel: 'A–Z (26)',
+          monochromeTarget: true,
+          maxTiltDeg: 14, // Strict ±14° cap per session-log.md Section 6
+          colors: CORE_PALETTE,
+          items: ALPHABET_ITEMS,
+          iconSvg: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <rect x="6" y="10" width="88" height="80" rx="22" fill="#FFFDF7" stroke="#EAE1D3" stroke-width="4"/>
+            <text x="27" y="64" text-anchor="middle" font-size="38" font-weight="900" fill="#FF6B8B" stroke="${INK}" stroke-width="2.4" paint-order="stroke fill">A</text>
+            <text x="53" y="68" text-anchor="middle" font-size="38" font-weight="900" fill="#4EA8DE" stroke="${INK}" stroke-width="2.4" paint-order="stroke fill">B</text>
+            <text x="77" y="62" text-anchor="middle" font-size="36" font-weight="900" fill="#52B788" stroke="${INK}" stroke-width="2.4" paint-order="stroke fill">C</text>
+          </svg>`
+        },
+        {
+          id: 'numbers',
+          label: '0–10',
+          countLabel: '11 numbers',
+          monochromeTarget: true,
+          maxTiltDeg: 14, // Strict ±14° cap per session-log.md Section 6
+          colors: CORE_PALETTE,
+          items: NUMBER_ITEMS,
+          iconSvg: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
+            <rect x="6" y="10" width="88" height="80" rx="22" fill="#FFFDF7" stroke="#EAE1D3" stroke-width="4"/>
+            <text x="27" y="64" text-anchor="middle" font-size="38" font-weight="900" fill="#FF8A5B" stroke="${INK}" stroke-width="2.4" paint-order="stroke fill">1</text>
+            <text x="52" y="68" text-anchor="middle" font-size="38" font-weight="900" fill="#9B5DE5" stroke="${INK}" stroke-width="2.4" paint-order="stroke fill">2</text>
+            <text x="76" y="62" text-anchor="middle" font-size="38" font-weight="900" fill="#FFD23F" stroke="${INK}" stroke-width="2.4" paint-order="stroke fill">3</text>
+          </svg>`
+        }
+      ];
+
+      const PACK_MAP = Object.fromEntries(PACKS.map((p) => [p.id, p]));
+
+      /* =====================================================================
+       * 3. SAFE LOCALSTORAGE PERSISTENCE
+       * ===================================================================== */
+      const Storage = {
+        get(key, fallback) {
+          try {
+            const raw = window.localStorage.getItem(key);
+            return raw === null ? fallback : raw;
+          } catch {
+            return fallback;
+          }
+        },
+        set(key, val) {
+          try {
+            window.localStorage.setItem(key, val);
+          } catch {
+            // Gracefully ignore in private/restricted storage contexts
+          }
+        },
+        getJSON(key, fallback) {
+          try {
+            const raw = window.localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+          } catch {
+            return fallback;
+          }
+        },
+        setJSON(key, obj) {
+          try {
+            window.localStorage.setItem(key, JSON.stringify(obj));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      };
+
+      /* =====================================================================
+       * 4. WEB AUDIO SFX & iOS-SAFARI-HARDENED SPEECH ENGINE
+       * ===================================================================== */
+      const Sound = (() => {
+        // 20ms 8kHz 8-bit unsigned mono PCM silent WAV to prime iOS/iPadOS playback session
+        const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
+        let ctx = null;
+        let masterGain = null;
+        let silentAudio = null;
+        let htmlAudioUnlocked = false;
+        let muted = Storage.get(STORAGE_KEYS.muted, 'false') === 'true';
+
+        function setPlaybackSession() {
+          if (typeof navigator !== 'undefined' && navigator.audioSession) {
+            try {
+              navigator.audioSession.type = 'playback';
+            } catch {
+              // Ignore if browser disallows changing audioSession type
+            }
+          }
+        }
+
+        function ensureSilentAudio() {
+          if (silentAudio || typeof Audio !== 'function') return silentAudio;
+          try {
+            silentAudio = new Audio();
+            silentAudio.playsInline = true;
+            silentAudio.setAttribute('playsinline', '');
+            silentAudio.setAttribute('webkit-playsinline', '');
+            silentAudio.preload = 'auto';
+            silentAudio.volume = 1.0;
+            silentAudio.src = SILENT_WAV_URI;
+          } catch {
+            silentAudio = null;
+          }
+          return silentAudio;
+        }
+
+        function ensureCtx() {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          if (!ctx) {
+            ctx = new AC();
+            if (typeof ctx.createGain === 'function') {
+              masterGain = ctx.createGain();
+              masterGain.gain.value = 0.85;
+              masterGain.connect(ctx.destination);
+            }
+          }
+          return ctx;
+        }
+
+        function playSilentBuffer(ac) {
+          try {
+            if (typeof ac.createBuffer !== 'function' || typeof ac.createBufferSource !== 'function') return;
+            const buf = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+            const src = ac.createBufferSource();
+            src.buffer = buf;
+            src.connect(ac.destination);
+            src.start(0);
+          } catch {
+            // Ignore unlock buffer failures
+          }
+        }
+
+        function scheduleTone(ac, freq, startOffset, duration, type, peak) {
+          const t0 = ac.currentTime + startOffset;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+          osc.connect(gain);
+          gain.connect(masterGain || ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.02);
+        }
+
+        function tone(freq, startOffset, duration, type = 'triangle', peak = 0.24) {
+          if (muted) return;
+          const ac = ensureCtx();
+          if (!ac) return;
+          setPlaybackSession();
+          if (ac.state === 'running') {
+            scheduleTone(ac, freq, startOffset, duration, type, peak);
+            return;
+          }
+          if (typeof ac.resume === 'function') {
+            ac.resume().then(() => {
+              if (!muted && ac.state === 'running') {
+                scheduleTone(ac, freq, startOffset, duration, type, peak);
+              }
+            }).catch(() => {});
+          }
+        }
+
+        function onReturnToForeground() {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+          htmlAudioUnlocked = false;
+          setPlaybackSession();
+          if (ctx && ctx.state !== 'running' && typeof ctx.resume === 'function') {
+            ctx.resume().catch(() => {});
+          }
+        }
+
+        // Prime audio session on load and re-arm on returning from background on iPadOS
+        setPlaybackSession();
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', onReturnToForeground);
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('pageshow', onReturnToForeground);
+        }
+
+        return {
+          unlock() {
+            setPlaybackSession();
+            const ac = ensureCtx();
+            if (ac) {
+              if (ac.state !== 'running' && typeof ac.resume === 'function') {
+                ac.resume().catch(() => {});
+              }
+              playSilentBuffer(ac);
+            }
+            if (!htmlAudioUnlocked) {
+              const a = ensureSilentAudio();
+              if (a) {
+                try {
+                  a.currentTime = 0;
+                  const p = a.play();
+                  if (p && typeof p.then === 'function') {
+                    p.then(() => {
+                      htmlAudioUnlocked = true;
+                    }).catch(() => {});
+                  } else {
+                    htmlAudioUnlocked = true;
+                  }
+                } catch {
+                  // Will retry on next trusted user gesture
+                }
+              }
+            }
+          },
+          isMuted() { return muted; },
+          setMuted(val) {
+            muted = Boolean(val);
+            Storage.set(STORAGE_KEYS.muted, String(muted));
+          },
+          getDiagnostics() {
+            return {
+              ctxState: ctx?.state || 'uninitialized',
+              muted,
+              htmlAudioUnlocked,
+              audioSessionType: (typeof navigator !== 'undefined' && navigator.audioSession?.type) || null
+            };
+          },
+          playTap() { tone(520, 0, 0.08, 'sine', 0.22); },
+          playCorrect() {
+            tone(523.25, 0, 0.12, 'triangle', 0.30);    // C5
+            tone(659.25, 0.07, 0.14, 'triangle', 0.30); // E5
+            tone(783.99, 0.14, 0.22, 'sine', 0.28);     // G5
+          },
+          playWrong() {
+            tone(240, 0, 0.14, 'sine', 0.28);
+            tone(190, 0.08, 0.18, 'sine', 0.24);
+          },
+          playHint() {
+            tone(587.33, 0, 0.12, 'sine', 0.22);
+            tone(698.46, 0.1, 0.18, 'sine', 0.22);
+          },
+          playChime() {
+            tone(659.25, 0, 0.12, 'triangle', 0.26);
+            tone(880.0, 0.06, 0.2, 'sine', 0.24);
+          },
+          playWin() {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+            notes.forEach((n, i) => tone(n, i * 0.09, 0.28, 'triangle', 0.28));
+          },
+          playTryAgain() {
+            tone(440, 0, 0.16, 'sine', 0.24);
+            tone(392, 0.14, 0.16, 'sine', 0.24);
+            tone(349.23, 0.28, 0.28, 'sine', 0.24);
+          }
+        };
+      })();
+
+      const Speech = (() => {
+        let voiceMuted = Storage.get(STORAGE_KEYS.voiceMuted, 'false') === 'true';
+        let preferredVoice = null;
+        let customRate = 0.92;
+        let customVoiceURI = '';
+        let speechUnlocked = false;
+        let speakTimer = null;
+        const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+
+        function getLocalEnglishVoices() {
+          if (!synth || typeof synth.getVoices !== 'function') return [];
+          const voices = synth.getVoices();
+          if (!voices || !voices.length) return [];
+          return voices.filter((v) => v.localService !== false && v.lang && v.lang.startsWith('en'));
+        }
+
+        function pickVoice() {
+          const localEnglish = getLocalEnglishVoices();
+          if (!localEnglish.length) {
+            preferredVoice = null;
+            return;
+          }
+          if (customVoiceURI) {
+            const explicit = localEnglish.find((v) => (v.voiceURI || v.name) === customVoiceURI || v.name === customVoiceURI);
+            if (explicit) {
+              preferredVoice = explicit;
+              return;
+            }
+          }
+          const preferredNames = ['Samantha', 'Karen', 'Moira', 'Nicky', 'Ava', 'Daniel', 'Google US English'];
+          for (const name of preferredNames) {
+            const found = localEnglish.find((v) => v.name && v.name.includes(name));
+            if (found) {
+              preferredVoice = found;
+              return;
+            }
+          }
+          preferredVoice =
+            localEnglish.find((v) => v.lang === 'en-US' && v.default) ||
+            localEnglish.find((v) => v.lang === 'en-US') ||
+            localEnglish[0] ||
+            null;
+        }
+
+        if (synth) {
+          pickVoice();
+          if (typeof synth.addEventListener === 'function') {
+            synth.addEventListener('voiceschanged', pickVoice);
+          } else {
+            synth.onvoiceschanged = pickVoice;
+          }
+        }
+
+        function clearSpeakTimer() {
+          if (speakTimer) {
+            clearTimeout(speakTimer);
+            speakTimer = null;
+          }
+        }
+
+        return {
+          isMuted() { return voiceMuted; },
+          setMuted(val) {
+            voiceMuted = Boolean(val);
+            Storage.set(STORAGE_KEYS.voiceMuted, String(voiceMuted));
+            if (voiceMuted) this.stop();
+          },
+          getLocalEnglishVoices,
+          setRate(rate) {
+            const n = Number(rate);
+            if (Number.isFinite(n) && n >= 0.5 && n <= 1.5) customRate = n;
+          },
+          setVoiceURI(uri) {
+            customVoiceURI = typeof uri === 'string' ? uri : '';
+            pickVoice();
+          },
+          getDiagnostics() {
+            return {
+              supported: Boolean(synth),
+              voiceMuted,
+              speechUnlocked,
+              voiceName: preferredVoice?.name || null,
+              rate: customRate,
+              voiceURI: customVoiceURI
+            };
+          },
+          unlock() {
+            if (speechUnlocked || !synth || typeof SpeechSynthesisUtterance !== 'function') return;
+            if (!synth.speaking && !synth.pending) {
+              try {
+                const u = new SpeechSynthesisUtterance('');
+                u.volume = 0;
+                u.lang = 'en-US';
+                synth.speak(u);
+                speechUnlocked = true;
+              } catch {
+                // Ignore if blocked outside a user gesture
+              }
+            }
+          },
+          stop() {
+            clearSpeakTimer();
+            if (synth && (synth.speaking || synth.pending)) {
+              try { synth.cancel(); } catch { /* ignore */ }
+            }
+          },
+          speak(text, opts = {}) {
+            if (voiceMuted || !synth || !text || typeof SpeechSynthesisUtterance !== 'function') return;
+            clearSpeakTimer();
+            if (synth.paused && typeof synth.resume === 'function') {
+              try { synth.resume(); } catch { /* ignore */ }
+            }
+
+            const wasBusy = Boolean(synth.speaking || synth.pending);
+
+            const doSpeak = () => {
+              try {
+                if (!preferredVoice || customVoiceURI) pickVoice();
+                const u = new SpeechSynthesisUtterance(String(text));
+                if (preferredVoice) u.voice = preferredVoice;
+                u.lang = preferredVoice?.lang || 'en-US';
+                u.rate = customRate;
+                u.pitch = 1.06;
+                u.volume = 1.0;
+                // Keep strong reference to prevent premature GC on iOS/Chrome
+                window.__shapeSnapUtterance = u;
+                u.onend = () => { if (window.__shapeSnapUtterance === u) window.__shapeSnapUtterance = null; };
+                u.onerror = () => { if (window.__shapeSnapUtterance === u) window.__shapeSnapUtterance = null; };
+                speechUnlocked = true;
+                synth.speak(u);
+              } catch {
+                // Gracefully no-op if speech API is blocked
+              }
+            };
+
+            if (!wasBusy) {
+              // Call synchronously to stay inside the trusted Safari user gesture
+              doSpeak();
+            } else if (!speechUnlocked) {
+              try { synth.cancel(); } catch { /* ignore */ }
+              doSpeak();
+            } else {
+              try { synth.cancel(); } catch { /* ignore */ }
+              speakTimer = setTimeout(() => {
+                speakTimer = null;
+                doSpeak();
+              }, 60);
+            }
+          }
+        };
+      })();
+
+      /* =====================================================================
+       * 5. APPLICATION STATE & HELPERS
+       * ===================================================================== */
+      function sanitizeSettings(raw) {
+        const s = raw && typeof raw === 'object' ? raw : {};
+        const timerMode = s.timerMode === 'relaxed' ? 'relaxed' : 'timed';
+        const allowedHints = [0, 6, 8, 10];
+        const relaxedHintSec = allowedHints.includes(Number(s.relaxedHintSec)) ? Number(s.relaxedHintSec) : DEFAULT_SETTINGS.relaxedHintSec;
+        const winScore = s.winScore === 'endless'
+          ? 'endless'
+          : ([10, 20, 30].includes(Number(s.winScore)) ? Number(s.winScore) : DEFAULT_SETTINGS.winScore);
+        const allowedRates = [0.78, 0.92, 1.05];
+        const rawRate = Number(s.voiceRate);
+        const voiceRate = allowedRates.find((r) => Math.abs(r - rawRate) < 0.01) ?? DEFAULT_SETTINGS.voiceRate;
+        const voiceURI = typeof s.voiceURI === 'string' ? s.voiceURI : '';
+        const allIds = PACKS.map((p) => p.id);
+        let visiblePacks = Array.isArray(s.visiblePacks)
+          ? allIds.filter((id) => s.visiblePacks.includes(id))
+          : allIds.slice();
+        if (!visiblePacks.length) visiblePacks = allIds.slice();
+        return { timerMode, relaxedHintSec, winScore, voiceRate, voiceURI, visiblePacks };
+      }
+
+      function loadSettings() {
+        return sanitizeSettings(Storage.getJSON(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
+      }
+
+      function saveSettings() {
+        Storage.setJSON(STORAGE_KEYS.settings, state.settings);
+      }
+
+      const initialSettings = loadSettings();
+      const savedTheme = Storage.get(STORAGE_KEYS.theme, 'polygons');
+      const savedDiff = Storage.get(STORAGE_KEYS.diff, 'standard');
+
+      const state = {
+        phase: 'IDLE', // IDLE | PLAYING | PAUSED | GAME_OVER | CATALOGUE | PARENT_GATE | PARENT_SETTINGS
+        settings: initialSettings,
+        packId: PACK_MAP[savedTheme] && initialSettings.visiblePacks.includes(savedTheme)
+          ? savedTheme
+          : initialSettings.visiblePacks[0],
+        diffId: DIFFICULTIES[savedDiff] ? savedDiff : 'standard',
+        records: Storage.getJSON(STORAGE_KEYS.records, {}),
+        score: 0,
+        lives: 5,
+        targetItem: null,
+        lastTargetId: null,
+        turnItems: [], // [{ item, color, tiltDeg, wrong }]
+        turnDurationMs: 4000,
+        remainingMs: 4000,
+        lastFrameTs: 0,
+        rafId: null,
+        isTransitioning: false,
+        transitionTimeout: null,
+        activeCatalogueTab: 'polygons'
+      };
+
+      // Apply saved speech settings on boot
+      Speech.setRate(state.settings.voiceRate);
+      Speech.setVoiceURI(state.settings.voiceURI);
+
+      function recordKey(packId = state.packId, diffId = state.diffId, winScore = state.settings.winScore) {
+        // Keep Classic 20-star keys backwards-compatible with existing shapeSnap_records_v3 data
+        if (winScore === 20) return `${packId}__${diffId}`;
+        return `${packId}__${diffId}__goal_${winScore}`;
+      }
+
+      function getRecord(packId = state.packId, diffId = state.diffId, winScore = state.settings.winScore) {
+        const rec = state.records[recordKey(packId, diffId, winScore)];
+        return {
+          best: Number(rec?.best || 0),
+          wins: Number(rec?.wins || 0)
+        };
+      }
+
+      function saveRecord(score, didWin) {
+        const key = recordKey();
+        const cur = getRecord();
+        const next = {
+          best: Math.max(cur.best, score),
+          wins: cur.wins + (didWin ? 1 : 0)
+        };
+        state.records[key] = next;
+        Storage.setJSON(STORAGE_KEYS.records, state.records);
+        return next;
+      }
+
+      function resetAllRecords() {
+        state.records = {};
+        Storage.setJSON(STORAGE_KEYS.records, state.records);
+      }
+
+      function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function randomTilt(pack, diff, score) {
+        if (score < diff.tiltStart) return 0;
+        const maxDeg = pack.maxTiltDeg;
+        // Avoid tiny unnoticeable 0..3° tilts so tilt looks intentional yet readable
+        const sign = Math.random() < 0.5 ? -1 : 1;
+        const mag = 5 + Math.random() * Math.max(1, maxDeg - 5);
+        return Math.round(sign * mag);
+      }
+
+      /* =====================================================================
+       * 6. DOM REFERENCES
+       * ===================================================================== */
+      const el = {
+        startScreen: document.getElementById('start-screen'),
+        gameScreen: document.getElementById('game-screen'),
+        brandSubtitle: document.getElementById('brand-subtitle'),
+        packGrid: document.getElementById('pack-grid'),
+        diffGrid: document.getElementById('diff-grid'),
+        statBest: document.getElementById('stat-best'),
+        statWinsLabel: document.getElementById('stat-wins-label'),
+        statWins: document.getElementById('stat-wins'),
+        appVersion: document.getElementById('app-version'),
+        startPlayBtn: document.getElementById('start-play-btn'),
+        openCatalogueBtn: document.getElementById('open-catalogue-btn'),
+        openParentBtn: document.getElementById('open-parent-btn'),
+
+        startVoiceBtn: document.getElementById('start-voice-btn'),
+        startMuteBtn: document.getElementById('start-mute-btn'),
+        hudVoiceBtn: document.getElementById('hud-voice-btn'),
+        hudMuteBtn: document.getElementById('hud-mute-btn'),
+
+        hudScore: document.getElementById('hud-score'),
+        hudLives: document.getElementById('hud-lives'),
+        hudLevelTag: document.getElementById('hud-level-tag'),
+        endGameBtn: document.getElementById('end-game-btn'),
+
+        arena: document.getElementById('arena'),
+        itemsLayer: document.getElementById('items-layer'),
+        targetBox: document.getElementById('target-box'),
+        targetGraphic: document.getElementById('target-graphic'),
+        targetName: document.getElementById('target-name'),
+        timerBar: document.getElementById('timer-bar'),
+        milestoneToast: document.getElementById('milestone-toast'),
+
+        pauseModal: document.getElementById('pause-modal'),
+        pauseMsg: document.getElementById('pause-msg'),
+        keepPlayingBtn: document.getElementById('keep-playing-btn'),
+        confirmEndBtn: document.getElementById('confirm-end-btn'),
+
+        confettiCanvas: document.getElementById('confetti-canvas'),
+        gameoverModal: document.getElementById('gameover-modal'),
+        endStars: document.getElementById('end-stars'),
+        gameoverTitle: document.getElementById('gameover-title'),
+        gameoverSubtitle: document.getElementById('gameover-subtitle'),
+        endScoreVal: document.getElementById('end-score-val'),
+        endBestVal: document.getElementById('end-best-val'),
+        playAgainBtn: document.getElementById('play-again-btn'),
+        changeLevelBtn: document.getElementById('change-level-btn'),
+
+        catalogueModal: document.getElementById('catalogue-modal'),
+        catalogueTabs: document.getElementById('catalogue-tabs'),
+        catalogueGrid: document.getElementById('catalogue-grid'),
+        closeCatalogueBtn: document.getElementById('close-catalogue-btn'),
+
+        parentGateModal: document.getElementById('parent-gate-modal'),
+        gateQuestion: document.getElementById('gate-question'),
+        gateHint: document.getElementById('gate-hint'),
+        gateChoices: document.getElementById('gate-choices'),
+        cancelGateBtn: document.getElementById('cancel-gate-btn'),
+
+        parentModal: document.getElementById('parent-modal'),
+        closeParentBtn: document.getElementById('close-parent-btn'),
+        parentTimerRow: document.getElementById('parent-timer-row'),
+        parentHintGroup: document.getElementById('parent-hint-group'),
+        parentHintRow: document.getElementById('parent-hint-row'),
+        parentGoalRow: document.getElementById('parent-goal-row'),
+        parentRateRow: document.getElementById('parent-rate-row'),
+        parentVoiceSelect: document.getElementById('parent-voice-select'),
+        testVoiceBtn: document.getElementById('test-voice-btn'),
+        parentPacksGrid: document.getElementById('parent-packs-grid'),
+        resetStatsBtn: document.getElementById('reset-stats-btn')
+      };
+
+      // Timer ring perimeter setup
+      const TIMER_PERIMETER = 620;
+      el.timerBar.style.strokeDasharray = String(TIMER_PERIMETER);
+      el.timerBar.style.strokeDashoffset = '0';
+
+      /* =====================================================================
+       * 7. START SCREEN & AUDIO TOGGLE RENDERING
+       * ===================================================================== */
+      function syncAudioButtons() {
+        const sfxMuted = Sound.isMuted();
+        const vMuted = Speech.isMuted();
+
+        [el.startMuteBtn, el.hudMuteBtn].forEach((btn) => {
+          btn.classList.toggle('is-muted', sfxMuted);
+          btn.querySelector('.btn-icon').textContent = sfxMuted ? '🔇' : '🔊';
+          btn.setAttribute('aria-pressed', String(!sfxMuted));
+        });
+
+        [el.startVoiceBtn, el.hudVoiceBtn].forEach((btn) => {
+          btn.classList.toggle('is-muted', vMuted);
+          btn.querySelector('.btn-icon').textContent = vMuted ? '🤫' : '🗣️';
+          btn.setAttribute('aria-pressed', String(!vMuted));
+        });
+      }
+
+      function renderStartScreen() {
+        if (el.appVersion) el.appVersion.textContent = APP_VERSION;
+        const visiblePacks = PACKS.filter((p) => state.settings.visiblePacks.includes(p.id));
+        const activePacks = visiblePacks.length ? visiblePacks : PACKS;
+        if (!activePacks.some((p) => p.id === state.packId)) {
+          state.packId = activePacks[0].id;
+          Storage.set(STORAGE_KEYS.theme, state.packId);
+        }
+
+        // Balance columns cleanly for 1-5 visible packs
+        el.packGrid.style.setProperty('--pack-cols', String(Math.min(5, activePacks.length)));
+
+        // Pack selector (Start screen shows visible packs only; Catalogue keeps all 5)
+        el.packGrid.innerHTML = '';
+        activePacks.forEach((pack) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `pack-card${pack.id === state.packId ? ' selected' : ''}`;
+          btn.dataset.pack = pack.id;
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', String(pack.id === state.packId));
+          btn.innerHTML = `
+            <span class="pack-icon">${pack.iconSvg()}</span>
+            <span class="pack-name">${pack.label}</span>
+            <span class="pack-count">${pack.countLabel}</span>
+          `;
+          btn.addEventListener('click', () => {
+            Sound.unlock();
+            Sound.playTap();
+            state.packId = pack.id;
+            Storage.set(STORAGE_KEYS.theme, pack.id);
+            renderStartSelection();
+          });
+          el.packGrid.appendChild(btn);
+        });
+
+        renderStartSelection();
+        syncAudioButtons();
+      }
+
+      function renderStartSelection() {
+        const isRelaxed = state.settings.timerMode === 'relaxed';
+        const goal = state.settings.winScore;
+        const isEndless = goal === 'endless';
+
+        if (el.brandSubtitle) {
+          el.brandSubtitle.textContent = isEndless
+            ? 'Find the match & play as long as you like!'
+            : `Find the match & reach ${goal} stars!`;
+        }
+
+        el.packGrid.querySelectorAll('.pack-card').forEach((card) => {
+          const sel = card.dataset.pack === state.packId;
+          card.classList.toggle('selected', sel);
+          card.setAttribute('aria-checked', String(sel));
+        });
+
+        el.diffGrid.querySelectorAll('.diff-btn').forEach((btn) => {
+          const diffId = btn.dataset.diff;
+          const d = DIFFICULTIES[diffId];
+          const sel = diffId === state.diffId;
+          btn.classList.toggle('selected', sel);
+          btn.setAttribute('aria-checked', String(sel));
+          const meta = btn.querySelector('.diff-meta');
+          if (meta && d) {
+            const pace = isRelaxed ? 'Untimed' : `${Math.round(d.timerMs / 1000)}s`;
+            const livesText = Number.isFinite(d.lives) ? `${d.lives} ♥` : '∞ tries';
+            meta.textContent = `${d.count} items · ${pace} · ${livesText}`;
+          }
+        });
+
+        const rec = getRecord();
+        el.statBest.textContent = isEndless ? String(rec.best) : `${rec.best}/${goal}`;
+        if (el.statWinsLabel) el.statWinsLabel.textContent = isEndless ? '10★:' : 'Wins:';
+        el.statWins.textContent = String(rec.wins);
+      }
+
+      /* =====================================================================
+       * 8. TWO-PHASE COLLISION-FREE 360° SPAWN ENGINE
+       * ===================================================================== */
+      function computeSpawnLayout(count, scaleFactor) {
+        const arenaRect = el.arena.getBoundingClientRect();
+        const targetRect = el.targetBox.getBoundingClientRect();
+
+        const W = arenaRect.width;
+        const H = arenaRect.height;
+
+        // Target exclusion rectangle in arena-local coordinates
+        const tx = targetRect.left - arenaRect.left;
+        const ty = targetRect.top - arenaRect.top;
+        const tw = targetRect.width;
+        const th = targetRect.height;
+
+        // Adaptive visual item size based on viewport dimensions & difficulty scale
+        const base = Math.max(70, Math.min(104, Math.min(W, H) * 0.142));
+        let visualSize = Math.round(base * scaleFactor);
+        // Clamp visual size so Easy never overflows tight screens and Tough remains crisp
+        visualSize = Math.max(58, Math.min(126, visualSize));
+
+        const edgePad = 14;
+        const targetPad = 18;
+        const minGap = 12;
+
+        function fitsNoOverlap(visualSz, gap, tPad) {
+          const half = visualSz / 2;
+          const minX = edgePad + half;
+          const maxX = W - edgePad - half;
+          const minY = edgePad + half;
+          const maxY = H - edgePad - half;
+
+          if (maxX <= minX || maxY <= minY) return null;
+
+          const exL = tx - tPad - half;
+          const exR = tx + tw + tPad + half;
+          const exT = ty - tPad - half;
+          const exB = ty + th + tPad + half;
+
+          const minDist = visualSz + gap;
+          const minDistSq = minDist * minDist;
+
+          const isValid = (cx, cy, placed) => {
+            if (cx < minX || cx > maxX || cy < minY || cy > maxY) return false;
+            // Reject overlap with center Target Preview Box
+            if (cx > exL && cx < exR && cy > exT && cy < exB) return false;
+            // Reject overlap with already placed items (circle + square clearance)
+            for (let i = 0; i < placed.length; i++) {
+              const dx = cx - placed[i].cx;
+              const dy = cy - placed[i].cy;
+              if (dx * dx + dy * dy < minDistSq) return false;
+            }
+            return true;
+          };
+
+          // Phase 1: Bounded Rejection Sampling (uniform 360° scatter)
+          const placed = [];
+          let phase1Ok = true;
+          const MAX_ATTEMPTS = 160;
+          for (let n = 0; n < count; n++) {
+            let found = false;
+            for (let a = 0; a < MAX_ATTEMPTS; a++) {
+              const cx = minX + Math.random() * (maxX - minX);
+              const cy = minY + Math.random() * (maxY - minY);
+              if (isValid(cx, cy, placed)) {
+                placed.push({ cx, cy });
+                found = true;
+                break;
+              }
+            }
+            if (!found) {
+              phase1Ok = false;
+              break;
+            }
+          }
+          if (phase1Ok && placed.length === count) {
+            return { positions: placed, visualSize: visualSz, phase: 1 };
+          }
+
+          // Phase 2: Deterministic Shuffled Safe-Grid Fallback
+          const step = visualSz + gap;
+          const cols = Math.max(1, Math.floor((W - edgePad * 2 + gap) / step));
+          const rows = Math.max(1, Math.floor((H - edgePad * 2 + gap) / step));
+          const gridW = cols * visualSz + (cols - 1) * gap;
+          const gridH = rows * visualSz + (rows - 1) * gap;
+          const startX = (W - gridW) / 2 + half;
+          const startY = (H - gridH) / 2 + half;
+
+          const cells = [];
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cx = startX + c * step;
+              const cy = startY + r * step;
+              if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY) {
+                if (!(cx > exL && cx < exR && cy > exT && cy < exB)) {
+                  cells.push({ cx, cy });
+                }
+              }
+            }
+          }
+
+          if (cells.length >= count) {
+            return {
+              positions: shuffle(cells).slice(0, count),
+              visualSize: visualSz,
+              phase: 2
+            };
+          }
+
+          return null;
+        }
+
+        // Try desired size first; if an unusually small viewport cannot fit all N items,
+        // gracefully step visualSize down so zero-overlap invariant always holds.
+        let result = fitsNoOverlap(visualSize, minGap, targetPad);
+        let sizeTry = visualSize;
+        while (!result && sizeTry > 36) {
+          sizeTry -= 6;
+          result = fitsNoOverlap(sizeTry, 8, 12);
+        }
+        if (!result) {
+          // Extreme fallback for microscopic windows
+          result = fitsNoOverlap(36, 4, 8) || {
+            positions: Array.from({ length: count }, (_, i) => ({
+              cx: edgePad + 24 + (i % 5) * 44,
+              cy: edgePad + 24 + Math.floor(i / 5) * 44
+            })),
+            visualSize: 36,
+            phase: 2
+          };
+        }
+
+        return result;
+      }
+
+      /* =====================================================================
+       * 9. GAMEPLAY FLOW & TURN MANAGEMENT
+       * ===================================================================== */
+      let milestoneTimer = null;
+      function showMilestoneToast(text) {
+        if (!el.milestoneToast) return;
+        if (milestoneTimer) clearTimeout(milestoneTimer);
+        el.milestoneToast.textContent = text;
+        el.milestoneToast.classList.remove('hidden');
+        void el.milestoneToast.offsetWidth;
+        el.milestoneToast.classList.add('show');
+        milestoneTimer = setTimeout(() => {
+          el.milestoneToast.classList.remove('show');
+          el.milestoneToast.classList.add('hidden');
+          milestoneTimer = null;
+        }, 1600);
+      }
+
+      function updateHud() {
+        const pack = PACK_MAP[state.packId];
+        const diff = DIFFICULTIES[state.diffId];
+        const goal = state.settings.winScore;
+        const isRelaxed = state.settings.timerMode === 'relaxed';
+        el.hudScore.textContent = goal === 'endless' ? String(state.score) : `${state.score} / ${goal}`;
+        el.hudLevelTag.textContent = `${pack.label} · ${diff.label}${isRelaxed ? ' · Untimed' : ''}`;
+
+        if (!Number.isFinite(diff.lives)) {
+          el.hudLives.innerHTML = '<span class="infinity-icon" title="Unlimited tries">∞</span>';
+        } else {
+          let html = '';
+          for (let i = 0; i < diff.lives; i++) {
+            const lost = i >= state.lives;
+            html += `<span class="heart-icon${lost ? ' lost' : ''}" aria-hidden="true">♥</span>`;
+          }
+          el.hudLives.innerHTML = html;
+        }
+      }
+
+      function updateTimerRing() {
+        const isRelaxed = state.settings.timerMode === 'relaxed';
+        el.targetBox.classList.toggle('is-relaxed', isRelaxed);
+        if (isRelaxed) {
+          el.timerBar.style.strokeDashoffset = '0';
+          el.timerBar.style.stroke = 'rgba(255, 255, 255, 0.55)';
+          return;
+        }
+
+        const ratio = Math.max(0, Math.min(1, state.remainingMs / state.turnDurationMs));
+        const offset = TIMER_PERIMETER * (1 - ratio);
+        el.timerBar.style.strokeDashoffset = String(offset);
+
+        if (ratio > 0.45) {
+          el.timerBar.style.stroke = '#FFD23F';
+        } else if (ratio > 0.22) {
+          el.timerBar.style.stroke = '#FF8A5B';
+        } else {
+          el.timerBar.style.stroke = '#FF6B8B';
+        }
+      }
+
+      function startTimerLoop() {
+        stopTimerLoop();
+        if (state.settings.timerMode === 'relaxed' && !Number.isFinite(state.turnDurationMs)) {
+          return;
+        }
+        state.lastFrameTs = performance.now();
+        const tick = (now) => {
+          if (state.phase !== 'PLAYING') return;
+          const dt = Math.min(100, now - state.lastFrameTs);
+          state.lastFrameTs = now;
+
+          if (!state.isTransitioning) {
+            state.remainingMs = Math.max(0, state.remainingMs - dt);
+            updateTimerRing();
+            if (state.remainingMs <= 0) {
+              handleTurnTimeout();
+              return;
+            }
+          }
+          state.rafId = requestAnimationFrame(tick);
+        };
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      function stopTimerLoop() {
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+      }
+
+      function clearTransitionTimeout() {
+        if (state.transitionTimeout) {
+          clearTimeout(state.transitionTimeout);
+          state.transitionTimeout = null;
+        }
+      }
+
+      function renderTargetPreview() {
+        const pack = PACK_MAP[state.packId];
+        const item = state.targetItem;
+        if (!item) return;
+
+        el.targetGraphic.innerHTML = pack.monochromeTarget
+          ? item.render('#FFFFFF', true)
+          : item.render();
+        el.targetName.textContent = pack.id === 'numbers' ? item.spoken : item.name;
+        el.targetBox.setAttribute('aria-label', `Find ${item.spoken || item.name}. Tap to hear again.`);
+
+        el.targetBox.classList.remove('pulse');
+        void el.targetBox.offsetWidth;
+        el.targetBox.classList.add('pulse');
+      }
+
+      function buildTurnData() {
+        const pack = PACK_MAP[state.packId];
+        const diff = DIFFICULTIES[state.diffId];
+
+        const sampled = shuffle(pack.items).slice(0, diff.count);
+        // Pick a target different from the previous turn's target for freshness
+        let candidates = sampled.filter((it) => it.id !== state.lastTargetId);
+        if (!candidates.length) candidates = sampled;
+        const target = candidates[Math.floor(Math.random() * candidates.length)];
+
+        // Assign shuffled vibrant colors (balanced 6-color shuffling for ABC/0-10; 10 distinct colors for Shapes)
+        const palette = shuffle(pack.colors);
+        const turnItems = sampled.map((item, idx) => ({
+          item,
+          color: palette[idx % palette.length],
+          tiltDeg: randomTilt(pack, diff, state.score),
+          wrong: false
+        }));
+
+        state.targetItem = target;
+        state.lastTargetId = target.id;
+        state.turnItems = turnItems;
+        if (state.settings.timerMode === 'relaxed') {
+          state.turnDurationMs = state.settings.relaxedHintSec > 0 ? state.settings.relaxedHintSec * 1000 : Infinity;
+        } else {
+          state.turnDurationMs = diff.timerMs;
+        }
+        state.remainingMs = state.turnDurationMs;
+      }
+
+      function renderBoardItems() {
+        const pack = PACK_MAP[state.packId];
+        const diff = DIFFICULTIES[state.diffId];
+        const layout = computeSpawnLayout(state.turnItems.length, diff.scale);
+
+        // Generous invisible tap cushion (9px per side = +18px hit area without causing visual overlap)
+        const cushion = 9;
+        const hitSize = layout.visualSize + cushion * 2;
+
+        el.itemsLayer.innerHTML = '';
+        state.turnItems.forEach((entry, idx) => {
+          const pos = layout.positions[idx];
+          const node = document.createElement('button');
+          node.type = 'button';
+          node.className = `item-pos${entry.wrong ? ' is-wrong' : ''}`;
+          node.disabled = Boolean(entry.wrong);
+          node.dataset.itemId = entry.item.id;
+          node.dataset.index = String(idx);
+          node.setAttribute('aria-label', entry.item.spoken || entry.item.name);
+
+          node.style.width = `${hitSize}px`;
+          node.style.height = `${hitSize}px`;
+          node.style.padding = `${cushion}px`;
+          node.style.left = `${Math.round(pos.cx - hitSize / 2)}px`;
+          node.style.top = `${Math.round(pos.cy - hitSize / 2)}px`;
+
+          // Save visual rect center/size for automated verification
+          node.dataset.cx = String(Math.round(pos.cx));
+          node.dataset.cy = String(Math.round(pos.cy));
+          node.dataset.visualSize = String(layout.visualSize);
+
+          const svgHtml = pack.monochromeTarget
+            ? entry.item.render(entry.color, false)
+            : entry.item.render();
+
+          node.innerHTML = `
+            <span class="item-anim" style="animation-delay: ${idx * 24}ms">
+              <span class="item-rot" style="transform: rotate(${entry.tiltDeg}deg)">
+                ${svgHtml}
+              </span>
+            </span>
+          `;
+
+          node.addEventListener('pointerdown', (e) => {
+            if (e.isPrimary === false) return;
+            Sound.unlock();
+            handleItemTap(entry, node);
+          });
+
+          el.itemsLayer.appendChild(node);
+        });
+      }
+
+      function spawnSparkles(node) {
+        const rect = node.getBoundingClientRect();
+        const arenaRect = el.arena.getBoundingClientRect();
+        const cx = rect.left - arenaRect.left + rect.width / 2;
+        const cy = rect.top - arenaRect.top + rect.height / 2;
+
+        for (let i = 0; i < 10; i++) {
+          const dot = document.createElement('span');
+          dot.className = 'sparkle-particle';
+          const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.35;
+          const dist = 36 + Math.random() * 34;
+          dot.style.left = `${cx}px`;
+          dot.style.top = `${cy}px`;
+          dot.style.background = CORE_PALETTE[i % CORE_PALETTE.length];
+          dot.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+          dot.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist)}px`);
+          el.arena.appendChild(dot);
+          setTimeout(() => dot.remove(), 580);
+        }
+      }
+
+      function handleItemTap(entry, node) {
+        if (state.phase !== 'PLAYING' || state.isTransitioning || entry.wrong) return;
+
+        if (entry.item.id === state.targetItem.id) {
+          // CORRECT!
+          state.isTransitioning = true;
+          state.score += 1;
+          node.classList.remove('is-hint');
+          node.classList.add('is-correct');
+          spawnSparkles(node);
+          updateHud();
+
+          const goal = state.settings.winScore;
+          const isEndless = goal === 'endless';
+
+          if (!isEndless && state.score >= goal) {
+            Sound.playCorrect();
+            stopTimerLoop();
+            clearTransitionTimeout();
+            state.transitionTimeout = setTimeout(() => {
+              finishGame(true);
+            }, 420);
+          } else {
+            if (isEndless && state.score > 0 && state.score % 10 === 0) {
+              saveRecord(state.score, true);
+              Sound.playWin();
+              showMilestoneToast(`🎉 ${state.score} Stars!`);
+            } else {
+              Sound.playCorrect();
+            }
+            clearTransitionTimeout();
+            state.transitionTimeout = setTimeout(() => {
+              state.isTransitioning = false;
+              if (state.phase === 'PLAYING') {
+                startNewTurn();
+              }
+            }, 380);
+          }
+        } else {
+          // WRONG TAP: shake & disable clicked item, keep turn & timer running
+          entry.wrong = true;
+          node.disabled = true;
+          node.classList.add('is-wrong');
+          Sound.playWrong();
+
+          const diff = DIFFICULTIES[state.diffId];
+          if (Number.isFinite(diff.lives)) {
+            state.lives = Math.max(0, state.lives - 1);
+            updateHud();
+            if (state.lives <= 0) {
+              state.isTransitioning = true;
+              stopTimerLoop();
+              clearTransitionTimeout();
+              state.transitionTimeout = setTimeout(() => {
+                finishGame(false);
+              }, 460);
+            }
+          }
+        }
+      }
+
+      function triggerGentleHint() {
+        const targetNode = el.itemsLayer.querySelector(`[data-item-id="${state.targetItem.id}"]`);
+        if (targetNode) {
+          targetNode.classList.remove('is-hint');
+          void targetNode.offsetWidth;
+          targetNode.classList.add('is-hint');
+        }
+        Sound.playHint();
+        Speech.speak(state.targetItem.spoken || state.targetItem.name);
+        state.remainingMs = state.turnDurationMs;
+        updateTimerRing();
+        startTimerLoop();
+      }
+
+      function handleTurnTimeout() {
+        if (state.phase !== 'PLAYING' || state.isTransitioning) return;
+        const diff = DIFFICULTIES[state.diffId];
+
+        // Relaxed (Untimed) mode never penalizes lives on pause/timeout
+        if (state.settings.timerMode === 'relaxed') {
+          if (Number.isFinite(state.turnDurationMs)) {
+            triggerGentleHint();
+          }
+          return;
+        }
+
+        if (!Number.isFinite(diff.lives)) {
+          // Easy Mode (∞ tries): Gentle wiggle + warm glow hint on the matching target
+          triggerGentleHint();
+          return;
+        }
+
+        // Standard / Tough Timed: Deduct 1 life, gently show the answer, then continue or end
+        state.isTransitioning = true;
+        state.lives = Math.max(0, state.lives - 1);
+        updateHud();
+        Sound.playWrong();
+
+        const targetNode = el.itemsLayer.querySelector(`[data-item-id="${state.targetItem.id}"]`);
+        if (targetNode) targetNode.classList.add('is-reveal');
+
+        clearTransitionTimeout();
+        state.transitionTimeout = setTimeout(() => {
+          state.isTransitioning = false;
+          if (state.phase !== 'PLAYING') return;
+          if (state.lives <= 0) {
+            finishGame(false);
+          } else {
+            startNewTurn();
+          }
+        }, 650);
+      }
+
+      function startNewTurn(opts = {}) {
+        buildTurnData();
+        renderTargetPreview();
+        renderBoardItems();
+        updateTimerRing();
+        Speech.speak(state.targetItem.spoken || state.targetItem.name, { fromGesture: Boolean(opts.fromGesture) });
+        startTimerLoop();
+      }
+
+      function startGame() {
+        Sound.unlock();
+        Speech.unlock();
+        stopConfetti();
+        clearTransitionTimeout();
+        const diff = DIFFICULTIES[state.diffId];
+
+        state.phase = 'PLAYING';
+        state.score = 0;
+        state.lives = diff.lives;
+        state.lastTargetId = null;
+        state.isTransitioning = false;
+
+        el.startScreen.classList.add('hidden');
+        el.pauseModal.classList.add('hidden');
+        el.gameoverModal.classList.add('hidden');
+        el.catalogueModal.classList.add('hidden');
+        el.parentGateModal.classList.add('hidden');
+        el.parentModal.classList.add('hidden');
+        if (el.milestoneToast) {
+          el.milestoneToast.classList.remove('show');
+          el.milestoneToast.classList.add('hidden');
+        }
+        el.gameScreen.classList.remove('hidden');
+
+        updateHud();
+        // Start turn 1 synchronously inside the Play click gesture if layout bounds are live
+        if (el.arena.getBoundingClientRect().width > 50) {
+          startNewTurn({ fromGesture: true });
+        } else {
+          requestAnimationFrame(() => {
+            if (state.phase === 'PLAYING') {
+              startNewTurn();
+            }
+          });
+        }
+      }
+
+      function pauseGame() {
+        if (state.phase !== 'PLAYING') return;
+        state.phase = 'PAUSED';
+        stopTimerLoop();
+        clearTransitionTimeout();
+        Speech.stop();
+        Sound.playTap();
+        if (el.pauseMsg) {
+          el.pauseMsg.textContent = state.settings.timerMode === 'relaxed'
+            ? 'Your round is paused. Would you like to keep playing or end this round?'
+            : 'The timer is paused. Would you like to keep playing or end this round?';
+        }
+        el.pauseModal.classList.remove('hidden');
+      }
+
+      function resumeGame() {
+        if (state.phase !== 'PAUSED') return;
+        el.pauseModal.classList.add('hidden');
+        state.phase = 'PLAYING';
+        state.isTransitioning = false;
+        Sound.playTap();
+        startTimerLoop();
+      }
+
+      function endRoundToStart() {
+        stopTimerLoop();
+        clearTransitionTimeout();
+        stopConfetti();
+        Speech.stop();
+        if (state.score > 0) saveRecord(state.score, false);
+
+        state.phase = 'IDLE';
+        el.pauseModal.classList.add('hidden');
+        el.gameoverModal.classList.add('hidden');
+        el.gameScreen.classList.add('hidden');
+        el.startScreen.classList.remove('hidden');
+        renderStartSelection();
+      }
+
+      function finishGame(didWin) {
+        stopTimerLoop();
+        clearTransitionTimeout();
+        Speech.stop();
+        state.phase = 'GAME_OVER';
+
+        const goal = state.settings.winScore;
+        const isEndless = goal === 'endless';
+        const rec = saveRecord(state.score, didWin);
+        el.endScoreVal.textContent = isEndless ? String(state.score) : `${state.score} / ${goal}`;
+        el.endBestVal.textContent = isEndless ? String(rec.best) : `${rec.best} / ${goal}`;
+
+        const starEls = el.endStars.querySelectorAll('.end-star');
+        let litCount = 0;
+        if (didWin) {
+          litCount = 3;
+        } else if (isEndless) {
+          litCount = state.score >= 20 ? 3 : (state.score >= 10 ? 2 : (state.score >= 5 ? 1 : 0));
+        } else {
+          const ratio = state.score / goal;
+          litCount = ratio >= 0.6 ? 2 : (ratio >= 0.25 ? 1 : 0);
+        }
+        starEls.forEach((s, i) => {
+          s.classList.toggle('lit', i < litCount);
+        });
+
+        if (didWin) {
+          el.gameoverTitle.textContent = 'You Win!';
+          el.gameoverSubtitle.textContent = `Hooray! You found all ${goal} matches!`;
+          Sound.playWin();
+          Speech.speak('You win! Amazing job!');
+          startConfetti();
+        } else {
+          el.gameoverTitle.textContent = 'Nice Try!';
+          el.gameoverSubtitle.textContent = state.score > 0
+            ? `You matched ${state.score}! Want to play again?`
+            : 'Great warm-up! Ready to try again?';
+          Sound.playTryAgain();
+          Speech.speak('Nice try!');
+        }
+
+        el.gameoverModal.classList.remove('hidden');
+      }
+
+      /* =====================================================================
+       * 10. CELEBRATION CONFETTI (20-POINT WIN)
+       * ===================================================================== */
+      let confettiRaf = null;
+      let confettiPieces = [];
+
+      function startConfetti() {
+        const canvas = el.confettiCanvas;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const resize = () => {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        };
+        resize();
+
+        confettiPieces = Array.from({ length: 110 }, () => ({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * canvas.height * 0.6,
+          w: 8 + Math.random() * 8,
+          h: 6 + Math.random() * 10,
+          vx: (Math.random() - 0.5) * 3.2,
+          vy: 2.6 + Math.random() * 4.2,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.18,
+          color: CORE_PALETTE[Math.floor(Math.random() * CORE_PALETTE.length)]
+        }));
+
+        const loop = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const p of confettiPieces) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vrot;
+            if (p.y > canvas.height + 20) {
+              p.y = -15;
+              p.x = Math.random() * canvas.width;
+            }
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+          confettiRaf = requestAnimationFrame(loop);
+        };
+        stopConfetti();
+        confettiRaf = requestAnimationFrame(loop);
+      }
+
+      function stopConfetti() {
+        if (confettiRaf !== null) {
+          cancelAnimationFrame(confettiRaf);
+          confettiRaf = null;
+        }
+        const ctx = el.confettiCanvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, el.confettiCanvas.width, el.confettiCanvas.height);
+      }
+
+      /* =====================================================================
+       * 11. INTERACTIVE CATALOGUE SOUNDBOARD MODAL (Iteration 5)
+       * ===================================================================== */
+      function openCatalogue() {
+        Sound.unlock();
+        Sound.playTap();
+        state.phase = 'CATALOGUE';
+        state.activeCatalogueTab = state.packId; // Pre-select user's currently chosen pack
+        renderCatalogueTabs();
+        renderCatalogueGrid();
+        el.catalogueModal.classList.remove('hidden');
+      }
+
+      function closeCatalogue() {
+        Speech.stop();
+        Sound.playTap();
+        el.catalogueModal.classList.add('hidden');
+        state.phase = 'IDLE';
+      }
+
+      function renderCatalogueTabs() {
+        el.catalogueTabs.innerHTML = '';
+        PACKS.forEach((pack) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `cat-tab${pack.id === state.activeCatalogueTab ? ' active' : ''}`;
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', String(pack.id === state.activeCatalogueTab));
+          btn.innerHTML = `<span>${pack.label}</span><span class="cat-tab-count">${pack.items.length}</span>`;
+          btn.addEventListener('click', () => {
+            Sound.unlock();
+            Sound.playTap();
+            Speech.stop();
+            state.activeCatalogueTab = pack.id;
+            renderCatalogueTabs();
+            renderCatalogueGrid();
+          });
+          el.catalogueTabs.appendChild(btn);
+        });
+      }
+
+      function renderCatalogueGrid() {
+        const pack = PACK_MAP[state.activeCatalogueTab];
+        el.catalogueGrid.innerHTML = '';
+        el.catalogueGrid.classList.toggle('compact', pack.id === 'alphabets' || pack.id === 'numbers');
+
+        pack.items.forEach((item, idx) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'cat-card';
+          const color = pack.colors[idx % pack.colors.length];
+          const artSvg = pack.monochromeTarget ? item.render(color, false) : item.render();
+          const subtitle = item.sound ? `<span class="cat-card-sound">${item.sound}</span>` : '';
+          const displayLabel = pack.id === 'numbers' ? `${item.name} · ${item.spoken}` : item.name;
+
+          card.innerHTML = `
+            <span class="cat-card-art">${artSvg}</span>
+            <span class="cat-card-name">${displayLabel}</span>
+            ${subtitle}
+          `;
+
+          card.addEventListener('click', () => {
+            Sound.unlock();
+            Sound.playChime();
+            // Speak only the clean item name (consistent with gameplay)
+            Speech.speak(item.spoken || item.name, { fromGesture: true });
+            card.classList.remove('bouncing');
+            void card.offsetWidth;
+            card.classList.add('bouncing');
+          });
+
+          el.catalogueGrid.appendChild(card);
+        });
+      }
+
+      /* =====================================================================
+       * 12. EVENT LISTENERS & RESPONSIVE RELAYOUT
+       * ===================================================================== */
+      function unlockMediaOnGesture() {
+        Sound.unlock();
+        Speech.unlock();
+      }
+      ['touchend', 'mouseup', 'click', 'keydown'].forEach((evt) => {
+        document.addEventListener(evt, unlockMediaOnGesture, { capture: true, passive: true });
+      });
+
+      el.diffGrid.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.unlock();
+          Sound.playTap();
+          state.diffId = btn.dataset.diff;
+          Storage.set(STORAGE_KEYS.diff, state.diffId);
+          renderStartSelection();
+        });
+      });
+
+      [el.startMuteBtn, el.hudMuteBtn].forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.setMuted(!Sound.isMuted());
+          Sound.unlock();
+          if (!Sound.isMuted()) Sound.playTap();
+          syncAudioButtons();
+        });
+      });
+
+      [el.startVoiceBtn, el.hudVoiceBtn].forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.unlock();
+          Sound.playTap();
+          Speech.setMuted(!Speech.isMuted());
+          if (!Speech.isMuted()) Speech.unlock();
+          syncAudioButtons();
+        });
+      });
+
+      /* =====================================================================
+       * 13. PARENT MATH GATE & PARENT SETTINGS MODAL (Iteration 7 / v7.0.0)
+       * ===================================================================== */
+      let parentGateAnswer = null;
+      let resetConfirmArmed = false;
+      let resetConfirmTimer = null;
+
+      function clearResetArm() {
+        resetConfirmArmed = false;
+        if (resetConfirmTimer) {
+          clearTimeout(resetConfirmTimer);
+          resetConfirmTimer = null;
+        }
+        if (el.resetStatsBtn) {
+          el.resetStatsBtn.textContent = 'Reset All Stats';
+          el.resetStatsBtn.classList.remove('is-armed');
+        }
+      }
+
+      function renderParentGateProblem(hintText = 'Solve to open Parent Settings') {
+        const a = 2 + Math.floor(Math.random() * 8);
+        const b = 2 + Math.floor(Math.random() * 8);
+        const answer = a + b;
+        parentGateAnswer = answer;
+        el.gateQuestion.textContent = `What is ${a} + ${b}?`;
+        el.gateHint.textContent = hintText;
+
+        const distractors = new Set();
+        while (distractors.size < 2) {
+          const offset = (Math.floor(Math.random() * 7) - 3) || 1;
+          const cand = answer + offset;
+          if (cand > 0 && cand !== answer) distractors.add(cand);
+        }
+        const choices = shuffle([answer, ...distractors]);
+        el.gateChoices.innerHTML = '';
+        choices.forEach((val) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'gate-choice-btn';
+          btn.textContent = String(val);
+          btn.dataset.value = String(val);
+          btn.addEventListener('click', () => {
+            Sound.unlock();
+            if (val === parentGateAnswer) {
+              Sound.playChime();
+              el.parentGateModal.classList.add('hidden');
+              openParentSettings();
+            } else {
+              Sound.playWrong();
+              const card = el.parentGateModal.querySelector('.modal-card');
+              if (card) {
+                card.classList.remove('gate-shake');
+                void card.offsetWidth;
+                card.classList.add('gate-shake');
+              }
+              renderParentGateProblem('Oops, try this one!');
+            }
+          });
+          el.gateChoices.appendChild(btn);
+        });
+      }
+
+      function openParentGate() {
+        Sound.unlock();
+        Sound.playTap();
+        state.phase = 'PARENT_GATE';
+        renderParentGateProblem();
+        el.parentGateModal.classList.remove('hidden');
+      }
+
+      function closeParentGate() {
+        Sound.playTap();
+        el.parentGateModal.classList.add('hidden');
+        state.phase = 'IDLE';
+      }
+
+      function populateVoiceSelect() {
+        if (!el.parentVoiceSelect) return;
+        const voices = Speech.getLocalEnglishVoices();
+        el.parentVoiceSelect.innerHTML = '';
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = 'Auto (Default)';
+        el.parentVoiceSelect.appendChild(autoOpt);
+
+        voices.forEach((v) => {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI || v.name;
+          opt.textContent = `${v.name} (${v.lang})`;
+          el.parentVoiceSelect.appendChild(opt);
+        });
+        const cur = state.settings.voiceURI || '';
+        const hasCur = Array.from(el.parentVoiceSelect.options).some((o) => o.value === cur);
+        el.parentVoiceSelect.value = hasCur ? cur : '';
+      }
+
+      function renderParentSettingsUI() {
+        const s = state.settings;
+        el.parentTimerRow.querySelectorAll('.seg-btn').forEach((btn) => {
+          const active = btn.dataset.val === s.timerMode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+        el.parentHintGroup.classList.toggle('hidden', s.timerMode !== 'relaxed');
+        el.parentHintRow.querySelectorAll('.seg-btn').forEach((btn) => {
+          const active = Number(btn.dataset.val) === s.relaxedHintSec;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+        el.parentGoalRow.querySelectorAll('.seg-btn').forEach((btn) => {
+          const val = btn.dataset.val === 'endless' ? 'endless' : Number(btn.dataset.val);
+          const active = val === s.winScore;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+        el.parentRateRow.querySelectorAll('.seg-btn').forEach((btn) => {
+          const active = Math.abs(Number(btn.dataset.val) - s.voiceRate) < 0.01;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+
+        populateVoiceSelect();
+
+        el.parentPacksGrid.innerHTML = '';
+        PACKS.forEach((pack) => {
+          const isVisible = s.visiblePacks.includes(pack.id);
+          const isLastVisible = isVisible && s.visiblePacks.length <= 1;
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `pack-toggle-chip${isVisible ? ' is-on' : ''}${isLastVisible ? ' is-locked' : ''}`;
+          chip.dataset.pack = pack.id;
+          chip.setAttribute('aria-pressed', String(isVisible));
+          chip.disabled = isLastVisible;
+          chip.title = isLastVisible ? 'At least 1 pack must stay visible' : `Show or hide ${pack.label} on Start screen`;
+          chip.innerHTML = `<span>${isVisible ? '✓' : '＋'}</span><span>${pack.label}</span>`;
+          chip.addEventListener('click', () => {
+            Sound.unlock();
+            Sound.playTap();
+            const cur = state.settings.visiblePacks.slice();
+            const idx = cur.indexOf(pack.id);
+            if (idx >= 0) {
+              if (cur.length <= 1) return;
+              cur.splice(idx, 1);
+            } else {
+              cur.push(pack.id);
+            }
+            // Preserve canonical pack order
+            state.settings.visiblePacks = PACKS.map((p) => p.id).filter((id) => cur.includes(id));
+            saveSettings();
+            if (!state.settings.visiblePacks.includes(state.packId)) {
+              state.packId = state.settings.visiblePacks[0];
+              Storage.set(STORAGE_KEYS.theme, state.packId);
+            }
+            renderParentSettingsUI();
+          });
+          el.parentPacksGrid.appendChild(chip);
+        });
+      }
+
+      function openParentSettings() {
+        clearResetArm();
+        state.phase = 'PARENT_SETTINGS';
+        renderParentSettingsUI();
+        el.parentModal.classList.remove('hidden');
+      }
+
+      function closeParentSettings() {
+        clearResetArm();
+        Sound.playTap();
+        Speech.stop();
+        el.parentModal.classList.add('hidden');
+        state.phase = 'IDLE';
+        renderStartScreen();
+      }
+
+      el.startPlayBtn.addEventListener('click', startGame);
+      el.openCatalogueBtn.addEventListener('click', openCatalogue);
+      el.closeCatalogueBtn.addEventListener('click', closeCatalogue);
+      el.openParentBtn.addEventListener('click', openParentGate);
+      el.cancelGateBtn.addEventListener('click', closeParentGate);
+      el.closeParentBtn.addEventListener('click', closeParentSettings);
+
+      el.parentTimerRow.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.unlock();
+          Sound.playTap();
+          state.settings.timerMode = btn.dataset.val === 'relaxed' ? 'relaxed' : 'timed';
+          saveSettings();
+          renderParentSettingsUI();
+        });
+      });
+
+      el.parentHintRow.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.unlock();
+          Sound.playTap();
+          state.settings.relaxedHintSec = Number(btn.dataset.val);
+          saveSettings();
+          renderParentSettingsUI();
+        });
+      });
+
+      el.parentGoalRow.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.unlock();
+          Sound.playTap();
+          state.settings.winScore = btn.dataset.val === 'endless' ? 'endless' : Number(btn.dataset.val);
+          saveSettings();
+          renderParentSettingsUI();
+        });
+      });
+
+      el.parentRateRow.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Sound.unlock();
+          Sound.playTap();
+          state.settings.voiceRate = Number(btn.dataset.val);
+          Speech.setRate(state.settings.voiceRate);
+          saveSettings();
+          renderParentSettingsUI();
+        });
+      });
+
+      el.parentVoiceSelect.addEventListener('change', () => {
+        state.settings.voiceURI = el.parentVoiceSelect.value || '';
+        Speech.setVoiceURI(state.settings.voiceURI);
+        saveSettings();
+      });
+
+      el.testVoiceBtn.addEventListener('click', () => {
+        Sound.unlock();
+        Speech.unlock();
+        Speech.speak('Hello! Let us find the star!', { fromGesture: true });
+      });
+
+      el.resetStatsBtn.addEventListener('click', () => {
+        Sound.unlock();
+        if (!resetConfirmArmed) {
+          Sound.playTap();
+          resetConfirmArmed = true;
+          el.resetStatsBtn.textContent = 'Tap Again to Clear Stats';
+          el.resetStatsBtn.classList.add('is-armed');
+          resetConfirmTimer = setTimeout(clearResetArm, 4500);
+          return;
+        }
+        resetAllRecords();
+        clearResetArm();
+        Sound.playChime();
+        el.resetStatsBtn.textContent = 'Stats Cleared ✓';
+        setTimeout(() => {
+          if (!resetConfirmArmed && el.resetStatsBtn) {
+            el.resetStatsBtn.textContent = 'Reset All Stats';
+          }
+        }, 1600);
+      });
+
+      el.endGameBtn.addEventListener('click', () => {
+        pauseGame();
+      });
+
+      el.keepPlayingBtn.addEventListener('click', resumeGame);
+      el.confirmEndBtn.addEventListener('click', endRoundToStart);
+
+      el.playAgainBtn.addEventListener('click', startGame);
+      el.changeLevelBtn.addEventListener('click', endRoundToStart);
+
+      // Tap purple Target Preview Box to repeat spoken name
+      el.targetBox.addEventListener('click', () => {
+        Sound.unlock();
+        if (state.phase === 'PLAYING' && state.targetItem) {
+          Sound.playTap();
+          Speech.speak(state.targetItem.spoken || state.targetItem.name, { fromGesture: true });
+          el.targetBox.classList.remove('pulse');
+          void el.targetBox.offsetWidth;
+          el.targetBox.classList.add('pulse');
+        }
+      });
+
+      // Responsive relayout on resize / iPad orientationchange
+      let relayoutTimer = null;
+      function scheduleRelayout() {
+        if (relayoutTimer) clearTimeout(relayoutTimer);
+        relayoutTimer = setTimeout(() => {
+          if ((state.phase === 'PLAYING' || state.phase === 'PAUSED') && state.turnItems.length) {
+            renderBoardItems();
+          }
+          if (state.phase === 'GAME_OVER' && confettiRaf) {
+            el.confettiCanvas.width = window.innerWidth;
+            el.confettiCanvas.height = window.innerHeight;
+          }
+        }, 120);
+      }
+
+      window.addEventListener('resize', scheduleRelayout);
+      window.addEventListener('orientationchange', scheduleRelayout);
+
+      // Prevent Safari accidental double-tap zoom / pinch gesture
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+
+      // Safe Service Worker registration (only on http/https origins)
+      if (
+        typeof navigator !== 'undefined' &&
+        'serviceWorker' in navigator &&
+        typeof window.location !== 'undefined' &&
+        (window.location.protocol === 'https:' ||
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1')
+      ) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // Non-intrusive verification hook for automated layout/state checks
+      window.__SHAPE_SNAP_TEST__ = {
+        getVersion: () => APP_VERSION,
+        getPacks: () => PACKS,
+        getDifficulties: () => DIFFICULTIES,
+        getSettings: () => ({ ...state.settings, visiblePacks: state.settings.visiblePacks.slice() }),
+        setSettingsForTest: (patch) => {
+          state.settings = sanitizeSettings({ ...state.settings, ...patch });
+          Speech.setRate(state.settings.voiceRate);
+          Speech.setVoiceURI(state.settings.voiceURI);
+          saveSettings();
+          if (state.phase === 'IDLE') renderStartScreen();
+          return { ...state.settings };
+        },
+        getParentGateAnswer: () => parentGateAnswer,
+        getRecordKey: (p, d, g) => recordKey(p, d, g),
+        getAudioDiagnostics: () => ({
+          sound: Sound.getDiagnostics(),
+          speech: Speech.getDiagnostics()
+        }),
+        getState: () => ({
+          phase: state.phase,
+          packId: state.packId,
+          diffId: state.diffId,
+          score: state.score,
+          lives: state.lives,
+          remainingMs: state.remainingMs,
+          turnDurationMs: state.turnDurationMs,
+          targetId: state.targetItem?.id || null,
+          itemCount: state.turnItems.length,
+          tilts: state.turnItems.map((t) => t.tiltDeg)
+        }),
+        runLayoutStressTest: (count, scale, iterations = 200) => {
+          const arenaRect = el.arena.getBoundingClientRect();
+          const targetRect = el.targetBox.getBoundingClientRect();
+          const tx = targetRect.left - arenaRect.left;
+          const ty = targetRect.top - arenaRect.top;
+          const tw = targetRect.width;
+          const th = targetRect.height;
+
+          let itemOverlaps = 0;
+          let targetOverlaps = 0;
+          let outOfBounds = 0;
+          let phase2Fallbacks = 0;
+
+          for (let k = 0; k < iterations; k++) {
+            const res = computeSpawnLayout(count, scale);
+            if (res.phase === 2) phase2Fallbacks++;
+            const half = res.visualSize / 2;
+            const pts = res.positions;
+
+            for (let i = 0; i < pts.length; i++) {
+              const p = pts[i];
+              if (p.cx - half < 0 || p.cx + half > arenaRect.width || p.cy - half < 0 || p.cy + half > arenaRect.height) {
+                outOfBounds++;
+              }
+              const hitTarget = !(p.cx + half <= tx || p.cx - half >= tx + tw || p.cy + half <= ty || p.cy - half >= ty + th);
+              if (hitTarget) targetOverlaps++;
+
+              for (let j = i + 1; j < pts.length; j++) {
+                const q = pts[j];
+                const dist = Math.hypot(p.cx - q.cx, p.cy - q.cy);
+                if (dist < res.visualSize) itemOverlaps++;
+              }
+            }
+          }
+          return { iterations, count, scale, itemOverlaps, targetOverlaps, outOfBounds, phase2Fallbacks };
+        },
+        setScoreForTest: (n) => {
+          state.score = n;
+          updateHud();
+        },
+        triggerTimeoutForTest: () => {
+          state.remainingMs = 0;
+          handleTurnTimeout();
+        }
+      };
+
+      // Boot
+      renderStartScreen();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "Shape Snap",
+  "short_name": "Shape Snap",
+  "description": "A joyful, toddler-friendly shape, truck, animal, ABC, and 0-10 matching game built for iPad.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFFDF7",
+  "theme_color": "#9B5DE5",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
